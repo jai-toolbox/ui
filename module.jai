@@ -15,6 +15,7 @@ UI_Texture_Handle :: u64;
 UI_TEXTURE_HANDLE_NONE : UI_Texture_Handle : 0;
 
 #load "msdf.jai";
+#load "panes.jai";
 
 // identity
 
@@ -173,8 +174,6 @@ UI_Render_Target :: struct {
     texture_handle: UI_Texture_Handle;
     backend_framebuffer_handle: u64;
     backend_depth_buffer_handle: u64;
-    backend_previous_framebuffer_handle: u64;
-    backend_previous_viewport: [4] s32;
     width: s32;
     height: s32;
     active: bool;
@@ -406,6 +405,9 @@ UI_Context :: struct {
 
     active:  UI_Id;
     focused: UI_Id;
+    // A splitter claims the pointer before pane contents are evaluated.
+    // Keep the release frame captured so a widget underneath cannot click.
+    splitter_capture: UI_Id;
 
     mouse:      UI_Mouse_State;
     mouse_prev: UI_Mouse_State;
@@ -479,6 +481,7 @@ ui_init :: (
     ctx.scissor_stack_depth = 0;
     ctx.hot = UI_ID_NONE;
     ctx.active = UI_ID_NONE;
+    ctx.splitter_capture = UI_ID_NONE;
     ctx.focused = UI_ID_NONE;
     ctx.next_z_order = 0;
     ctx.open_popup_id = UI_ID_NONE;
@@ -572,11 +575,35 @@ ui_set_work_area :: (rect: UI_Rect) {
     ui_ctx.work_area = rect;
 }
 
+// Use while another interaction owns relative mouse input. Widgets still
+// render normally, but cannot become hovered, active, clicked, or scrolled
+// from the hidden operating-system cursor position.
+ui_suppress_pointer_input_for_frame :: () {
+    ctx := ui_ctx;
+    offscreen := cast(float32) -1000000;
+    ctx.mouse.x = offscreen;
+    ctx.mouse.y = offscreen;
+    ctx.mouse.dx = 0;
+    ctx.mouse.dy = 0;
+    ctx.mouse.left_down = false;
+    ctx.mouse.left_pressed = false;
+    ctx.mouse.left_released = false;
+    ctx.mouse.right_down = false;
+    ctx.mouse.right_pressed = false;
+    ctx.mouse.right_released = false;
+    ctx.mouse.scroll_y = 0;
+    ctx.hot = UI_ID_NONE;
+    ctx.active = UI_ID_NONE;
+    ctx.splitter_capture = UI_ID_NONE;
+    ctx.tooltip.show = false;
+}
+
 ui_end_frame :: () {
     ctx := ui_ctx;
 
     if ctx.mouse.left_released {
         ctx.active = UI_ID_NONE;
+        ctx.splitter_capture = UI_ID_NONE;
     }
 
     popup_blocking := ctx.open_popup_id != UI_ID_NONE &&
@@ -774,6 +801,7 @@ ui_is_focused :: (id: UI_Id) -> bool {
 
 ui_try_hot :: (id: UI_Id, rect: UI_Rect) -> bool {
     ctx := ui_ctx;
+    if ctx.splitter_capture != UI_ID_NONE && ctx.splitter_capture != id return false;
     // if a popup is open, only popup items can become hot through the normal
     // widget path. Popup triggers may still claim hot explicitly when toggled.
     if ctx.open_popup_id != UI_ID_NONE && !ctx.in_popup_content return false;

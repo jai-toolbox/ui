@@ -309,6 +309,59 @@ ui_checkbox :: (label: string, value: *bool) -> bool {
     return toggled;
 }
 
+// A mixed checkbox represents a property whose selected objects disagree.
+// Clicking the indeterminate state gives every object the enabled value.
+ui_checkbox_mixed :: (label: string, value: *bool, mixed: bool) -> bool {
+    ctx := ui_ctx;
+    style := *ctx.style;
+    id := ui_get_id(label);
+
+    box_size := style.checkbox_size;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
+    total_w := box_size + style.padding + text_w;
+    h := max(box_size, style.font_size) + style.padding;
+    rect := ui_allocate_rect(total_w, h);
+
+    box_rect: UI_Rect = .{rect.x, rect.y + (h - box_size) * 0.5, box_size, box_size};
+
+    ui_try_hot(id, rect);
+    ui_try_active(id);
+    toggled := ui_was_clicked(id);
+    if toggled {
+        value.* = ifx mixed then true else !value.*;
+        ui_emit_audio(.CHECKBOX_TOGGLE, id);
+    }
+
+    bg := ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    ui_cmd_rect(box_rect, bg);
+    ui_cmd_rect_outline(box_rect, style.color_border);
+
+    if mixed && !toggled {
+        inset_x: float32 = 3.0;
+        bar_height: float32 = 2.0;
+        mixed_rect: UI_Rect = .{
+            box_rect.x + inset_x,
+            box_rect.y + (box_rect.h - bar_height) * 0.5,
+            box_rect.w - inset_x * 2,
+            bar_height,
+        };
+        ui_cmd_rect(mixed_rect, style.color_accent);
+    } else if value.* {
+        inset: float32 = 3.0;
+        check_rect: UI_Rect = .{
+            box_rect.x + inset, box_rect.y + inset,
+            box_rect.w - inset * 2, box_rect.h - inset * 2
+        };
+        ui_cmd_rect(check_rect, style.color_accent);
+    }
+
+    text_x := rect.x + box_size + style.padding;
+    text_y := ui_text_baseline_y(rect, style.font_size);
+    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+
+    return toggled;
+}
+
 // radio button
 
 ui_radio :: (label: string, value: *s32, option: s32) -> bool {
@@ -624,9 +677,16 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     combo_rect: UI_Rect = .{combo_x, rect.y, combo_w, h};
 
     // toggle on press, so the frame-end outside-click close cannot race it
-    mouse_over_combo := rect_contains(combo_rect, ctx.mouse.x, ctx.mouse.y);
+    // Combo triggers follow pane clipping and popup ownership too. A combo
+    // laid out below a scrolled pane must not steal another menu's clicks.
+    mouse_over_combo := false;
+    if ctx.open_popup_id == UI_ID_NONE || popup_is_open {
+        previous_popup_content := ctx.in_popup_content;
+        if popup_is_open ctx.in_popup_content = true;
+        mouse_over_combo = ui_try_hot(id, combo_rect);
+        ctx.in_popup_content = previous_popup_content;
+    }
     if mouse_over_combo {
-        ctx.hot = id;
         if ctx.mouse.left_pressed {
             if popup_is_open {
                 ctx.open_popup_id = UI_ID_NONE;
@@ -1991,6 +2051,64 @@ ui_drag_float :: (label: string, value: *float32, speed: float32 = 0.1, min_val:
     ui_cmd_rect_outline(drag_rect, style.color_border);
 
     value_text := tprint("%", value.*);
+    value_x := drag_rect.x + style.padding * 0.5;
+    value_y := ui_text_baseline_y(drag_rect, style.font_size);
+    ui_cmd_text(value_text, value_x, value_y, style.font_size, style.color_text);
+
+    return changed;
+}
+
+// The value portion is intentionally blank while selected objects disagree.
+// The first drag starts from value.* and resolves the field to one value.
+ui_drag_float_mixed :: (
+    label: string,
+    value: *float32,
+    mixed: bool,
+    speed: float32 = 0.1,
+    min_val: float32 = -1000000,
+    max_val: float32 = 1000000,
+) -> bool {
+    ctx := ui_ctx;
+    style := *ctx.style;
+    id := ui_get_id(label);
+
+    h := style.input_height;
+    rect := ui_allocate_rect(0, h);
+
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
+    label_y := ui_text_baseline_y(rect, style.font_size);
+    ui_cmd_text(label, rect.x, label_y, style.font_size, style.color_text);
+
+    drag_x := rect.x + label_w + style.padding;
+    drag_w := rect.w - label_w - style.padding;
+    drag_rect: UI_Rect = .{drag_x, rect.y, drag_w, h};
+
+    ui_try_hot(id, drag_rect);
+    if ui_try_active(id) ui_emit_audio(.SLIDER_GRAB, id);
+
+    changed := false;
+    if ui_is_active(id) && ctx.mouse.left_down {
+        raw := value.* + ctx.mouse.dx * speed;
+        raw = clamp(raw, min_val, max_val);
+        new_value := floor(raw * 100.0 + 0.5) / 100.0;
+        if new_value != value.* {
+            old_value := value.*;
+            value.* = new_value;
+            changed = true;
+            delta := abs(new_value - old_value) / (max_val - min_val);
+            ui_emit_audio(.SLIDER_CHANGE, id, clamp(delta * 5.0, 0.0, 1.0));
+        }
+    }
+
+    if ui_is_active(id) && ctx.mouse.left_released ui_emit_audio(.SLIDER_RELEASE, id);
+
+    bg := ifx ui_is_active(id) then style.color_bg_active
+          else ifx ui_is_hot(id) then style.color_bg_hover
+          else style.color_input_bg;
+    ui_cmd_rect(drag_rect, bg);
+    ui_cmd_rect_outline(drag_rect, style.color_border);
+
+    value_text := ifx mixed && !changed then "" else tprint("%", value.*);
     value_x := drag_rect.x + style.padding * 0.5;
     value_y := ui_text_baseline_y(drag_rect, style.font_size);
     ui_cmd_text(value_text, value_x, value_y, style.font_size, style.color_text);
