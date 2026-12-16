@@ -31,7 +31,7 @@ ui_begin_pane :: (pane: UI_Pane) -> UI_Rect {
     ui_cmd_scissor_push(inner);
     ui_push_layout(.{
         mode = .VERTICAL,
-        cursor_x = inner.x, cursor_y = inner.y,
+        next_item_x_px = inner.x, next_item_y_px = inner.y,
         origin_x = inner.x, origin_y = inner.y,
         max_w = inner.w, max_h = inner.h, visible_h = inner.h,
         content_max_y = inner.y,
@@ -129,8 +129,8 @@ ui_update_split :: (label: string, split: *UI_Split, rect: UI_Rect) -> UI_Split_
 
 ui_draw_split :: (label: string, layout: UI_Split_Layout) {
     id := ui_get_id(label);
-    color := ifx ui_is_active(id) then ui_ctx.style.color_accent
-        else ifx ui_is_hot(id) then ui_ctx.style.color_accent_hover else ui_ctx.style.color_border;
+    color := ifx ui_is_active(id) then ui_ctx.style.color_accent.vector
+        else ifx ui_is_hot(id) then ui_ctx.style.color_accent_hover.vector else ui_ctx.style.color_border.vector;
     ui_cmd_rect(layout.divider, color);
 }
 

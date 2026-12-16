@@ -9,23 +9,23 @@
 ui_label :: (text: string) {
     ctx := ui_ctx;
     style := *ctx.style;
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(text, rect.x, text_y, style.font_size, style.color_text);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(text, rect.x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 ui_label_colored :: (text: string, color: Vector4) {
     ctx := ui_ctx;
     style := *ctx.style;
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(text, rect.x, text_y, style.font_size, color);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(text, rect.x, text_y, style.font_size_px, color);
 }
 
 ui_label_disabled :: (text: string) {
-    ui_label_colored(text, ui_ctx.style.color_text_disabled);
+    ui_label_colored(text, ui_ctx.style.color_text_disabled.vector);
 }
 
 /*
@@ -33,11 +33,11 @@ keep ordinary labels single-line and provide an explicit wrapped variant for
 prose and narrow containers. By default it wraps at the current content boundary.
 */
 ui_label_wrapped :: (text: string, wrap_width: float32 = 0) {
-    ui_label_colored_wrapped(text, ui_ctx.style.color_text, wrap_width);
+    ui_label_colored_wrapped(text, ui_ctx.style.color_text.vector, wrap_width);
 }
 
 ui_label_disabled_wrapped :: (text: string, wrap_width: float32 = 0) {
-    ui_label_colored_wrapped(text, ui_ctx.style.color_text_disabled, wrap_width);
+    ui_label_colored_wrapped(text, ui_ctx.style.color_text_disabled.vector, wrap_width);
 }
 
 ui_label_colored_wrapped :: (text: string, color: Vector4, wrap_width: float32 = 0) {
@@ -48,16 +48,16 @@ ui_label_colored_wrapped :: (text: string, color: Vector4, wrap_width: float32 =
     if width <= 0 width = ui_available_width();
     if width < 1 width = 1;
 
-    line_height := msdf_line_height(ctx.font, style.font_size);
-    line_count := ui_wrapped_text_line_count(text, width, style.font_size);
-    height := cast(float32) line_count * line_height + style.padding;
+    line_height := msdf_line_height(ctx.font, style.font_size_px);
+    line_count := ui_wrapped_text_line_count(text, width, style.font_size_px);
+    height := cast(float32) line_count * line_height + style.padding_px;
     rect := ui_allocate_rect(width, height);
 
-    baseline_y := rect.y + style.padding * 0.5 + ctx.font.ascender_em * style.font_size;
+    baseline_y := rect.y + style.padding_px * 0.5 + ctx.font.ascender_em * style.font_size_px;
     cursor: s64 = 0;
     for 0..line_count-1 {
-        line, next_cursor := ui_next_wrapped_text_line(text, cursor, width, style.font_size);
-        ui_cmd_text(line, rect.x, baseline_y, style.font_size, color);
+        line, next_cursor := ui_next_wrapped_text_line(text, cursor, width, style.font_size_px);
+        ui_cmd_text(line, rect.x, baseline_y, style.font_size_px, color);
         baseline_y += line_height;
         cursor = next_cursor;
     }
@@ -70,10 +70,10 @@ ui_wrapped_text_height :: (text: string, wrap_width: float32 = 0, font_size: flo
     if width < 1 width = 1;
 
     size := font_size;
-    if size <= 0 size = style.font_size;
+    if size <= 0 size = style.font_size_px;
 
     line_count := ui_wrapped_text_line_count(text, width, size);
-    return cast(float32) line_count * msdf_line_height(ui_ctx.font, size) + style.padding;
+    return cast(float32) line_count * msdf_line_height(ui_ctx.font, size) + style.padding_px;
 }
 
 #scope_file
@@ -143,42 +143,43 @@ ui_next_wrapped_text_line :: (
 // maybe say that this is horizontal?
 ui_separator :: () {
     style := *ui_ctx.style;
-    rect := ui_allocate_rect(0, style.border_width + style.item_spacing * 2);
-    line_rect: UI_Rect = .{rect.x, rect.y + rect.h * 0.5, rect.w, style.border_width};
-    ui_cmd_rect(line_rect, style.color_separator);
+    rect := ui_allocate_rect_full_width(style.border_width_px + style.item_spacing_px * 2);
+    line_rect: UI_Rect = .{rect.x, rect.y + rect.h * 0.5, rect.w, style.border_width_px};
+    ui_cmd_rect(line_rect, style.color_separator.vector);
 }
 
 ui_vertical_separator :: (height: float32) {
     style := *ui_ctx.style;
-    w := style.border_width + style.item_spacing * 2;
+    w := style.border_width_px + style.item_spacing_px * 2;
     rect := ui_allocate_rect(w, height);
-    line_rect: UI_Rect = .{rect.x + rect.w * 0.5, rect.y, style.border_width, rect.h};
-    ui_cmd_rect(line_rect, style.color_separator);
+    line_rect: UI_Rect = .{rect.x + rect.w * 0.5, rect.y, style.border_width_px, rect.h};
+    ui_cmd_rect(line_rect, style.color_separator.vector);
 }
 
 ui_separator_text :: (text: string) {
     ctx := ui_ctx;
     style := *ctx.style;
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size);
-    text_x := rect.x + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
+    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size_px);
+    text_x := rect.x + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
 
     line_y := rect.y + rect.h * 0.5;
-    line_start := text_x + text_w + style.padding;
+    line_start := text_x + text_w + style.padding_px;
     line_w := rect.w - (line_start - rect.x);
 
     if line_w > 0 {
-        ui_cmd_rect(.{line_start, line_y, line_w, style.border_width}, style.color_separator);
+        ui_cmd_rect(.{line_start, line_y, line_w, style.border_width_px}, style.color_separator.vector);
     }
-    ui_cmd_text(text, text_x, text_y, style.font_size, style.color_text);
+    ui_cmd_text(text, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 // spacing
 
 ui_spacing :: (pixels: float32) {
+    // No horizontal extent; the allocator still adds normal item spacing.
     ui_allocate_rect(0, pixels);
 }
 
@@ -187,17 +188,17 @@ ui_spacing :: (pixels: float32) {
 ui_bullet_text :: (text: string) {
     ctx := ui_ctx;
     style := *ctx.style;
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
     bullet_size: float32 = 5.0;
-    bullet_x := rect.x + style.padding;
+    bullet_x := rect.x + style.padding_px;
     bullet_y := rect.y + rect.h * 0.5 - bullet_size * 0.5;
-    ui_cmd_rect(.{bullet_x, bullet_y, bullet_size, bullet_size}, style.color_text);
+    ui_cmd_rect(.{bullet_x, bullet_y, bullet_size, bullet_size}, style.color_text.vector);
 
-    text_x := bullet_x + bullet_size + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(text, text_x, text_y, style.font_size, style.color_text);
+    text_x := bullet_x + bullet_size + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(text, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 // button
@@ -207,9 +208,9 @@ ui_button :: (label: string) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    w := text_w + style.padding * 2;
-    h := style.button_height;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    w := text_w + style.padding_px * 2;
+    h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
 
     ui_try_hot(id, rect);
@@ -223,16 +224,16 @@ ui_button :: (label: string) -> bool {
     }
 
     bg: Vector4;
-    if ui_is_active(id)      bg = style.color_bg_active;
-    else if ui_is_hot(id)    bg = style.color_bg_hover;
-    else                     bg = style.color_bg;
+    if ui_is_active(id)      bg = style.color_bg_active.vector;
+    else if ui_is_hot(id)    bg = style.color_bg_hover.vector;
+    else                     bg = style.color_bg.vector;
 
     ui_cmd_rect(rect, bg);
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
-    text_x := ui_text_centered_x(rect, label, style.font_size);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := ui_text_centered_x(rect, label, style.font_size_px);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return clicked;
 }
@@ -242,9 +243,9 @@ ui_button_colored :: (label: string, normal: Vector4, hover: Vector4, active: Ve
     style := *ctx.style;
     id := ui_get_id(label);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    w := text_w + style.padding * 2;
-    h := style.button_height;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    w := text_w + style.padding_px * 2;
+    h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
 
     ui_try_hot(id, rect);
@@ -259,9 +260,9 @@ ui_button_colored :: (label: string, normal: Vector4, hover: Vector4, active: Ve
 
     ui_cmd_rect(rect, bg);
 
-    text_x := ui_text_centered_x(rect, label, style.font_size);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := ui_text_centered_x(rect, label, style.font_size_px);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return clicked;
 }
@@ -273,10 +274,10 @@ ui_checkbox :: (label: string, value: *bool) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    box_size := style.checkbox_size;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    total_w := box_size + style.padding + text_w;
-    h := max(box_size, style.font_size) + style.padding;
+    box_size := style.checkbox_size_px;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    total_w := box_size + style.padding_px + text_w;
+    h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
 
     box_rect: UI_Rect = .{rect.x, rect.y + (h - box_size) * 0.5, box_size, box_size};
@@ -289,9 +290,9 @@ ui_checkbox :: (label: string, value: *bool) -> bool {
         ui_emit_audio(.CHECKBOX_TOGGLE, id);
     }
 
-    bg := ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    bg := ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_bg.vector;
     ui_cmd_rect(box_rect, bg);
-    ui_cmd_rect_outline(box_rect, style.color_border);
+    ui_cmd_rect_outline(box_rect, style.color_border.vector);
 
     if value.* {
         inset: float32 = 3.0;
@@ -299,12 +300,12 @@ ui_checkbox :: (label: string, value: *bool) -> bool {
             box_rect.x + inset, box_rect.y + inset,
             box_rect.w - inset * 2, box_rect.h - inset * 2
         };
-        ui_cmd_rect(check_rect, style.color_accent);
+        ui_cmd_rect(check_rect, style.color_accent.vector);
     }
 
-    text_x := rect.x + box_size + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := rect.x + box_size + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return toggled;
 }
@@ -316,10 +317,10 @@ ui_checkbox_mixed :: (label: string, value: *bool, mixed: bool) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    box_size := style.checkbox_size;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    total_w := box_size + style.padding + text_w;
-    h := max(box_size, style.font_size) + style.padding;
+    box_size := style.checkbox_size_px;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    total_w := box_size + style.padding_px + text_w;
+    h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
 
     box_rect: UI_Rect = .{rect.x, rect.y + (h - box_size) * 0.5, box_size, box_size};
@@ -332,9 +333,9 @@ ui_checkbox_mixed :: (label: string, value: *bool, mixed: bool) -> bool {
         ui_emit_audio(.CHECKBOX_TOGGLE, id);
     }
 
-    bg := ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    bg := ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_bg.vector;
     ui_cmd_rect(box_rect, bg);
-    ui_cmd_rect_outline(box_rect, style.color_border);
+    ui_cmd_rect_outline(box_rect, style.color_border.vector);
 
     if mixed && !toggled {
         inset_x: float32 = 3.0;
@@ -345,19 +346,19 @@ ui_checkbox_mixed :: (label: string, value: *bool, mixed: bool) -> bool {
             box_rect.w - inset_x * 2,
             bar_height,
         };
-        ui_cmd_rect(mixed_rect, style.color_accent);
+        ui_cmd_rect(mixed_rect, style.color_accent.vector);
     } else if value.* {
         inset: float32 = 3.0;
         check_rect: UI_Rect = .{
             box_rect.x + inset, box_rect.y + inset,
             box_rect.w - inset * 2, box_rect.h - inset * 2
         };
-        ui_cmd_rect(check_rect, style.color_accent);
+        ui_cmd_rect(check_rect, style.color_accent.vector);
     }
 
-    text_x := rect.x + box_size + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := rect.x + box_size + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return toggled;
 }
@@ -369,10 +370,10 @@ ui_radio :: (label: string, value: *s32, option: s32) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    box_size := style.checkbox_size;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    total_w := box_size + style.padding + text_w;
-    h := max(box_size, style.font_size) + style.padding;
+    box_size := style.checkbox_size_px;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    total_w := box_size + style.padding_px + text_w;
+    h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
 
     box_rect: UI_Rect = .{rect.x, rect.y + (h - box_size) * 0.5, box_size, box_size};
@@ -385,9 +386,9 @@ ui_radio :: (label: string, value: *s32, option: s32) -> bool {
         ui_emit_audio(.BUTTON_CLICK, id);
     }
 
-    bg := ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    bg := ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_bg.vector;
     ui_cmd_rect(box_rect, bg);
-    ui_cmd_rect_outline(box_rect, style.color_border);
+    ui_cmd_rect_outline(box_rect, style.color_border.vector);
 
     if value.* == option {
         inset: float32 = 4.0;
@@ -395,12 +396,12 @@ ui_radio :: (label: string, value: *s32, option: s32) -> bool {
             box_rect.x + inset, box_rect.y + inset,
             box_rect.w - inset * 2, box_rect.h - inset * 2
         };
-        ui_cmd_rect(inner, style.color_accent);
+        ui_cmd_rect(inner, style.color_accent.vector);
     }
 
-    text_x := rect.x + box_size + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := rect.x + box_size + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return clicked;
 }
@@ -412,15 +413,15 @@ ui_slider_float :: (label: string, value: *float32, min_val: float32, max_val: f
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.slider_height + style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.slider_height_px + style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
     value_text := tprint("% : %", label, value.*);
-    text_y := rect.y + style.font_size * ctx.font.ascender_em;
-    ui_cmd_text(value_text, rect.x, text_y, style.font_size, style.color_text);
+    text_y := rect.y + style.font_size_px * ctx.font.ascender_em;
+    ui_cmd_text(value_text, rect.x, text_y, style.font_size_px, style.color_text.vector);
 
-    track_y := rect.y + style.font_size + style.padding * 0.5;
-    track_rect: UI_Rect = .{rect.x, track_y, rect.w, style.slider_height};
+    track_y := rect.y + style.font_size_px + style.padding_px * 0.5;
+    track_rect: UI_Rect = .{rect.x, track_y, rect.w, style.slider_height_px};
 
     ui_try_hot(id, track_rect);
     if ui_try_active(id)  ui_emit_audio(.SLIDER_GRAB, id);
@@ -442,23 +443,23 @@ ui_slider_float :: (label: string, value: *float32, min_val: float32, max_val: f
 
     if ui_is_active(id) && ctx.mouse.left_released  ui_emit_audio(.SLIDER_RELEASE, id);
 
-    ui_cmd_rect(track_rect, style.color_slider_track);
-    ui_cmd_rect_outline(track_rect, style.color_border);
+    ui_cmd_rect(track_rect, style.color_slider_track.vector);
+    ui_cmd_rect_outline(track_rect, style.color_border.vector);
 
     t := clamp((value.* - min_val) / (max_val - min_val), 0.0, 1.0);
     fill_w := t * track_rect.w;
     if fill_w > 0 {
-        ui_cmd_rect(.{track_rect.x, track_rect.y, fill_w, track_rect.h}, style.color_accent);
+        ui_cmd_rect(.{track_rect.x, track_rect.y, fill_w, track_rect.h}, style.color_accent.vector);
     }
 
     grab_w: float32 = 10.0;
     grab_x := track_rect.x + t * (track_rect.w - grab_w);
-    grab_rect: UI_Rect = .{grab_x, track_y, grab_w, style.slider_height};
+    grab_rect: UI_Rect = .{grab_x, track_y, grab_w, style.slider_height_px};
 
     grab_color: Vector4;
-    if ui_is_active(id)        grab_color = style.color_accent_active;
-    else if ui_is_hot(id)      grab_color = style.color_accent_hover;
-    else                       grab_color = style.color_slider_grab;
+    if ui_is_active(id)        grab_color = style.color_accent_active.vector;
+    else if ui_is_hot(id)      grab_color = style.color_accent_hover.vector;
+    else                       grab_color = style.color_slider_grab.vector;
     ui_cmd_rect(grab_rect, grab_color);
 
     return changed;
@@ -470,15 +471,15 @@ ui_slider_int :: (label: string, value: *s32, min_val: s32, max_val: s32) -> boo
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.slider_height + style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.slider_height_px + style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
     value_text := tprint("% : %", label, value.*);
-    text_y := rect.y + style.font_size * ctx.font.ascender_em;
-    ui_cmd_text(value_text, rect.x, text_y, style.font_size, style.color_text);
+    text_y := rect.y + style.font_size_px * ctx.font.ascender_em;
+    ui_cmd_text(value_text, rect.x, text_y, style.font_size_px, style.color_text.vector);
 
-    track_y := rect.y + style.font_size + style.padding * 0.5;
-    track_rect: UI_Rect = .{rect.x, track_y, rect.w, style.slider_height};
+    track_y := rect.y + style.font_size_px + style.padding_px * 0.5;
+    track_rect: UI_Rect = .{rect.x, track_y, rect.w, style.slider_height_px};
 
     ui_try_hot(id, track_rect);
     if ui_try_active(id)  ui_emit_audio(.SLIDER_GRAB, id);
@@ -501,23 +502,23 @@ ui_slider_int :: (label: string, value: *s32, min_val: s32, max_val: s32) -> boo
 
     if ui_is_active(id) && ctx.mouse.left_released  ui_emit_audio(.SLIDER_RELEASE, id);
 
-    ui_cmd_rect(track_rect, style.color_slider_track);
-    ui_cmd_rect_outline(track_rect, style.color_border);
+    ui_cmd_rect(track_rect, style.color_slider_track.vector);
+    ui_cmd_rect_outline(track_rect, style.color_border.vector);
 
     t := clamp((cast(float32)(value.* - min_val)) / cast(float32)(max_val - min_val), 0.0, 1.0);
     fill_w := t * track_rect.w;
     if fill_w > 0 {
-        ui_cmd_rect(.{track_rect.x, track_rect.y, fill_w, track_rect.h}, style.color_accent);
+        ui_cmd_rect(.{track_rect.x, track_rect.y, fill_w, track_rect.h}, style.color_accent.vector);
     }
 
     grab_w: float32 = 10.0;
     grab_x := track_rect.x + t * (track_rect.w - grab_w);
-    grab_rect: UI_Rect = .{grab_x, track_y, grab_w, style.slider_height};
+    grab_rect: UI_Rect = .{grab_x, track_y, grab_w, style.slider_height_px};
 
     grab_color: Vector4;
-    if ui_is_active(id)        grab_color = style.color_accent_active;
-    else if ui_is_hot(id)      grab_color = style.color_accent_hover;
-    else                       grab_color = style.color_slider_grab;
+    if ui_is_active(id)        grab_color = style.color_accent_active.vector;
+    else if ui_is_hot(id)      grab_color = style.color_accent_hover.vector;
+    else                       grab_color = style.color_slider_grab.vector;
     ui_cmd_rect(grab_rect, grab_color);
 
     return changed;
@@ -528,21 +529,21 @@ ui_progress_bar :: (fraction: float32, label: string = "") {
     ctx := ui_ctx;
     style := *ctx.style;
 
-    h := style.slider_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.slider_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    ui_cmd_rect(rect, style.color_slider_track);
+    ui_cmd_rect(rect, style.color_slider_track.vector);
 
     f := clamp(fraction, 0.0, 1.0);
     fill_w := f * rect.w;
     if fill_w > 0 {
-        ui_cmd_rect(.{rect.x, rect.y, fill_w, rect.h}, style.color_accent);
+        ui_cmd_rect(.{rect.x, rect.y, fill_w, rect.h}, style.color_accent.vector);
     }
 
     display_text := ifx label.count > 0 then label else tprint("%\%", cast(s32)(f * 100));
-    text_x := ui_text_centered_x(rect, display_text, style.font_size);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(display_text, text_x, text_y, style.font_size, style.color_text);
+    text_x := ui_text_centered_x(rect, display_text, style.font_size_px);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(display_text, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 
@@ -568,16 +569,17 @@ ui_text_input :: (label: string, buffer: *[256] u8, length: *s32, width: float32
     style := *ctx.style;
     id := ui_get_id(label);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    h := style.input_height;
-    rect := ui_allocate_rect(width, h);
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    h := style.input_height_px;
+    // Preserve the widget's optional automatic-width argument at this boundary.
+    rect := ifx width <= 0 then ui_allocate_rect_full_width(h) else ui_allocate_rect(width, h);
 
     label_x := rect.x;
-    label_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, label_x, label_y, style.font_size, style.color_text);
+    label_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, label_x, label_y, style.font_size_px, style.color_text.vector);
 
-    input_x := rect.x + label_w + style.padding;
-    input_w := rect.w - label_w - style.padding;
+    input_x := rect.x + label_w + style.padding_px;
+    input_w := rect.w - label_w - style.padding_px;
     input_rect: UI_Rect = .{input_x, rect.y, input_w, h};
 
     ui_try_hot(id, input_rect);
@@ -588,26 +590,26 @@ ui_text_input :: (label: string, buffer: *[256] u8, length: *s32, width: float32
 
     focused := ui_is_focused(id);
 
-    bg := ifx focused then style.color_bg_active else ifx ui_is_hot(id) then style.color_bg_hover else style.color_input_bg;
+    bg := ifx focused then style.color_bg_active.vector else ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_input_bg.vector;
     ui_cmd_rect(input_rect, bg);
-    ui_cmd_rect_outline(input_rect, ifx focused then style.color_accent else style.color_border);
+    ui_cmd_rect_outline(input_rect, ifx focused then style.color_accent.vector else style.color_border.vector);
 
     current_text: string;
     current_text.data = buffer.data;
     current_text.count = length.*;
 
-    text_x := input_rect.x + style.padding * 0.5;
-    text_y := ui_text_baseline_y(input_rect, style.font_size);
+    text_x := input_rect.x + style.padding_px * 0.5;
+    text_y := ui_text_baseline_y(input_rect, style.font_size_px);
 
     ui_cmd_scissor_push(input_rect);
-    ui_cmd_text(current_text, text_x, text_y, style.font_size, style.color_text);
+    ui_cmd_text(current_text, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     if focused {
-        cursor_x := text_x + msdf_measure_text_pixels(ctx.font, current_text, style.font_size);
+        cursor_x := text_x + msdf_measure_text_pixels(ctx.font, current_text, style.font_size_px);
         blink := cast(s32)(ctx.time_elapsed * 2.0) % 2 == 0;
         if blink {
             cursor_rect: UI_Rect = .{cursor_x, input_rect.y + 3, 1.5, input_rect.h - 6};
-            ui_cmd_rect(cursor_rect, style.color_input_cursor);
+            ui_cmd_rect(cursor_rect, style.color_input_cursor.vector);
         }
     }
     ui_cmd_scissor_pop();
@@ -653,27 +655,27 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
 
     if max_visible_items <= 0 max_visible_items = 10;
 
-    h := style.button_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.button_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
     popup_is_open := ctx.open_popup_id == id;
 
     // label
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
     if label.count > 0 {
         label_x := rect.x;
-        label_y := ui_text_baseline_y(rect, style.font_size);
-        ui_cmd_text(label, label_x, label_y, style.font_size, style.color_text);
+        label_y := ui_text_baseline_y(rect, style.font_size_px);
+        ui_cmd_text(label, label_x, label_y, style.font_size_px, style.color_text.vector);
     }
 
     // combo box, the thing that activates the dropdown
     combo_x := rect.x;
     combo_w := rect.w;
     if label.count > 0 {
-        combo_x = rect.x + label_w + style.padding;
-        combo_w = rect.w - label_w - style.padding;
+        combo_x = rect.x + label_w + style.padding_px;
+        combo_w = rect.w - label_w - style.padding_px;
     }
-    if combo_w < style.button_height combo_w = style.button_height;
+    if combo_w < style.button_height_px combo_w = style.button_height_px;
     combo_rect: UI_Rect = .{combo_x, rect.y, combo_w, h};
 
     // toggle on press, so the frame-end outside-click close cannot race it
@@ -701,28 +703,28 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     }
 
     // draw combo box
-    bg := ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    bg := ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_bg.vector;
     ui_cmd_rect(combo_rect, bg);
-    ui_cmd_rect_outline(combo_rect, style.color_border);
+    ui_cmd_rect_outline(combo_rect, style.color_border.vector);
 
     // preview text
     preview_rect: UI_Rect = .{
-        combo_rect.x + style.padding,
+        combo_rect.x + style.padding_px,
         combo_rect.y,
-        combo_rect.w - style.padding * 2 - 14.0,
+        combo_rect.w - style.padding_px * 2 - 14.0,
         combo_rect.h
     };
     ui_cmd_scissor_push(preview_rect);
     text_x := preview_rect.x;
-    text_y := ui_text_baseline_y(combo_rect, style.font_size);
-    ui_cmd_text(preview_value, text_x, text_y, style.font_size, style.color_text);
+    text_y := ui_text_baseline_y(combo_rect, style.font_size_px);
+    ui_cmd_text(preview_value, text_x, text_y, style.font_size_px, style.color_text.vector);
     ui_cmd_scissor_pop();
 
     // arrow indicator
     arrow_size: float32 = 8.0;
-    arrow_cx := combo_rect.x + combo_rect.w - style.padding - arrow_size * 0.5;
+    arrow_cx := combo_rect.x + combo_rect.w - style.padding_px - arrow_size * 0.5;
     arrow_cy := combo_rect.y + combo_rect.h * 0.5;
-    ui_draw_triangle_down(arrow_cx, arrow_cy, arrow_size, style.color_text_disabled);
+    ui_draw_triangle_down(arrow_cx, arrow_cy, arrow_size, style.color_text_disabled.vector);
 
     if ctx.open_popup_id != id return false;
 
@@ -737,10 +739,10 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     }
 
     popup_w := ifx popup_width > 0 then popup_width else combo_rect.w;
-    max_popup_h := cast(float32) max_visible_items * style.button_height;
+    max_popup_h := cast(float32) max_visible_items * style.button_height_px;
     content_h := state_ptr.content_h;
     if content_h <= 0 content_h = max_popup_h;
-    popup_h := min(max(content_h, style.button_height), max_popup_h);
+    popup_h := min(max(content_h, style.button_height_px), max_popup_h);
 
     popup_x := combo_rect.x;
     popup_y := combo_rect.y + combo_rect.h;
@@ -757,7 +759,7 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     state_ptr.scroll_y = clamp(state_ptr.scroll_y, 0.0, max_scroll);
 
     if rect_contains(ctx.popup_rect, ctx.mouse.x, ctx.mouse.y) && ctx.mouse.scroll_y != 0 && !ctx.scroll_consumed {
-        state_ptr.scroll_y -= ctx.mouse.scroll_y * style.button_height;
+        state_ptr.scroll_y -= ctx.mouse.scroll_y * style.button_height_px;
         state_ptr.scroll_y = clamp(state_ptr.scroll_y, 0.0, max_scroll);
         ctx.scroll_consumed = true;
         ui_emit_audio(.SCROLL, id, clamp(abs(ctx.mouse.scroll_y) / 5.0, 0.0, 1.0));
@@ -768,21 +770,21 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     ctx.in_popup_content = true;
     ctx.current_popup_id = id;
 
-    ui_cmd_rect(ctx.popup_rect, style.color_window_bg);
-    ui_cmd_rect_outline(ctx.popup_rect, style.color_border);
+    ui_cmd_rect(ctx.popup_rect, style.color_window_bg.vector);
+    ui_cmd_rect_outline(ctx.popup_rect, style.color_border.vector);
     ui_cmd_scissor_push(ctx.popup_rect);
 
     inner_w := ctx.popup_rect.w;
     if state_ptr.content_h > ctx.popup_rect.h {
-        inner_w -= style.scrollbar_width;
+        inner_w -= style.scrollbar_width_px;
     }
     if inner_w < 0 inner_w = 0;
 
     ui_push_id(label);
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = ctx.popup_rect.x,
-        cursor_y   = ctx.popup_rect.y - state_ptr.scroll_y,
+        next_item_x_px   = ctx.popup_rect.x,
+        next_item_y_px   = ctx.popup_rect.y - state_ptr.scroll_y,
         origin_x   = ctx.popup_rect.x,
         origin_y   = ctx.popup_rect.y - state_ptr.scroll_y,
         max_w      = inner_w,
@@ -818,12 +820,12 @@ ui_end_combo :: () {
 
         if max_scroll > 0 {
             track_rect: UI_Rect = .{
-                ctx.popup_rect.x + ctx.popup_rect.w - style.scrollbar_width,
+                ctx.popup_rect.x + ctx.popup_rect.w - style.scrollbar_width_px,
                 ctx.popup_rect.y,
-                style.scrollbar_width,
+                style.scrollbar_width_px,
                 ctx.popup_rect.h
             };
-            ui_cmd_rect(track_rect, style.color_scrollbar_bg);
+            ui_cmd_rect(track_rect, style.color_scrollbar_bg.vector);
 
             visible_fraction := ctx.popup_rect.h / state_ptr.content_h;
             grab_h := max(track_rect.h * visible_fraction, 20.0);
@@ -841,9 +843,9 @@ ui_end_combo :: () {
                 state_ptr.scroll_y = clamp(state_ptr.scroll_y, 0.0, max_scroll);
             }
 
-            grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent
-                          else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover
-                          else style.color_scrollbar_grab;
+            grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent.vector
+                          else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover.vector
+                          else style.color_scrollbar_grab.vector;
             ui_cmd_rect(grab_rect, grab_color);
         }
     }
@@ -894,8 +896,8 @@ ui_tree_node :: (label: string, default_open: bool = false) -> bool {
         state_ptr = table_find_pointer(*ctx.window_states, id);
     }
 
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
     ui_try_hot(id, rect);
     ui_try_active(id);
@@ -907,7 +909,7 @@ ui_tree_node :: (label: string, default_open: bool = false) -> bool {
 
     // draw background on hover
     if ui_is_hot(id) {
-        ui_cmd_rect(rect, style.color_bg_hover);
+        ui_cmd_rect(rect, style.color_bg_hover.vector);
     }
 
     // draw an unambiguous expansion control.
@@ -915,19 +917,19 @@ ui_tree_node :: (label: string, default_open: bool = false) -> bool {
     arrow_cx := rect.x + arrow_size * 0.5 + 2.0;
     arrow_cy := rect.y + rect.h * 0.5;
     if state_ptr.open {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text_disabled);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text_disabled.vector);
     } else {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text_disabled);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text_disabled.vector);
     }
 
     // draw label
     arrow_w: float32 = arrow_size + 6.0;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, rect.x + arrow_w, text_y, style.font_size, style.color_text);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, rect.x + arrow_w, text_y, style.font_size_px, style.color_text.vector);
 
     if state_ptr.open {
         layout := ui_current_layout();
-        layout.indent += style.tree_indent;
+        layout.indent += style.tree_indent_px;
     }
 
     return state_ptr.open;
@@ -935,7 +937,7 @@ ui_tree_node :: (label: string, default_open: bool = false) -> bool {
 
 ui_tree_pop :: () {
     layout := ui_current_layout();
-    layout.indent -= ui_ctx.style.tree_indent;
+    layout.indent -= ui_ctx.style.tree_indent_px;
 }
 
 
@@ -952,8 +954,8 @@ ui_collapsing_header :: (label: string, default_open: bool = false) -> bool {
         state_ptr = table_find_pointer(*ctx.window_states, id);
     }
 
-    h := style.button_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.button_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
     ui_try_hot(id, rect);
     ui_try_active(id);
@@ -963,25 +965,25 @@ ui_collapsing_header :: (label: string, default_open: bool = false) -> bool {
         else               ui_emit_audio(.TREE_COLLAPSE, id);
     }
 
-    bg := ifx ui_is_active(id) then style.color_bg_active
-          else ifx ui_is_hot(id) then style.color_bg_hover
-          else style.color_bg;
+    bg := ifx ui_is_active(id) then style.color_bg_active.vector
+          else ifx ui_is_hot(id) then style.color_bg_hover.vector
+          else style.color_bg.vector;
     ui_cmd_rect(rect, bg);
 
     // draw an unambiguous expansion control.
     arrow_size: float32 = 8.0;
-    arrow_cx := rect.x + style.padding + arrow_size * 0.5;
+    arrow_cx := rect.x + style.padding_px + arrow_size * 0.5;
     arrow_cy := rect.y + rect.h * 0.5;
     if state_ptr.open {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text.vector);
     } else {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text.vector);
     }
 
     // draw label
-    arrow_w := style.padding + arrow_size + 4.0;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, rect.x + arrow_w, text_y, style.font_size, style.color_text);
+    arrow_w := style.padding_px + arrow_size + 4.0;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, rect.x + arrow_w, text_y, style.font_size_px, style.color_text.vector);
 
     return state_ptr.open;
 }
@@ -1002,10 +1004,10 @@ ui_draw_tooltip_internal :: () {
     text := ctx.tooltip.text;
     if text.count == 0 return;
 
-    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size);
-    pad := style.padding;
+    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size_px);
+    pad := style.padding_px;
     w := text_w + pad * 2;
-    h := style.font_size + pad * 2;
+    h := style.font_size_px + pad * 2;
 
     tx := ctx.tooltip.x;
     ty := ctx.tooltip.y;
@@ -1013,12 +1015,12 @@ ui_draw_tooltip_internal :: () {
     if ty + h > ctx.window_h  ty = ctx.window_h - h;
 
     rect: UI_Rect = .{tx, ty, w, h};
-    ui_cmd_rect(rect, style.color_tooltip_bg);
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect(rect, style.color_tooltip_bg.vector);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
     text_x := rect.x + pad;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(text, text_x, text_y, style.font_size, style.color_text);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(text, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 
@@ -1026,21 +1028,21 @@ ui_color_display :: (label: string, color: Vector4) {
     ctx := ui_ctx;
     style := *ctx.style;
 
-    swatch_size := style.checkbox_size;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    total_w := swatch_size + style.padding + text_w;
-    h := max(swatch_size, style.font_size) + style.padding;
+    swatch_size := style.checkbox_size_px;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    total_w := swatch_size + style.padding_px + text_w;
+    h := max(swatch_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
 
     swatch_rect: UI_Rect = .{rect.x, rect.y + (h - swatch_size) * 0.5, swatch_size, swatch_size};
 
     ui_cmd_rect(swatch_rect, .{0.4, 0.4, 0.4, 1.0});
     ui_cmd_rect(swatch_rect, color);
-    ui_cmd_rect_outline(swatch_rect, style.color_border);
+    ui_cmd_rect_outline(swatch_rect, style.color_border.vector);
 
-    text_x := rect.x + swatch_size + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := rect.x + swatch_size + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 
@@ -1060,9 +1062,9 @@ ui_color_edit3 :: (label: string, color: *Vector4) -> bool {
     if ui_slider_float("B", *b, 0, 1)  { color.z = b; changed = true; }
 
     ui_label("Resulting color");
-    swatch := ui_allocate_rect(0, 42);
+    swatch := ui_allocate_rect_full_width(42);
     ui_cmd_rect(swatch, color.*);
-    ui_cmd_rect_outline(swatch, ui_ctx.style.color_border);
+    ui_cmd_rect_outline(swatch, ui_ctx.style.color_border.vector);
 
     return changed;
 }
@@ -1073,13 +1075,13 @@ ui_begin_row :: () {
     layout := ui_current_layout();
     ui_push_layout(.{
         mode       = .HORIZONTAL,
-        cursor_x   = layout.cursor_x + layout.indent,
-        cursor_y   = layout.cursor_y,
-        origin_x   = layout.cursor_x + layout.indent,
-        origin_y   = layout.cursor_y,
+        next_item_x_px   = layout.next_item_x_px + layout.indent,
+        next_item_y_px   = layout.next_item_y_px,
+        origin_x   = layout.next_item_x_px + layout.indent,
+        origin_y   = layout.next_item_y_px,
         max_w      = layout.max_w - layout.indent,
         max_h      = layout.max_h,
-        visible_h  = layout.visible_h - (layout.cursor_y - layout.origin_y),
+        visible_h  = layout.visible_h - (layout.next_item_y_px - layout.origin_y),
         row_height = 0,
         indent     = 0,
         content_max_y = 0,
@@ -1093,7 +1095,7 @@ ui_end_row :: () {
     ui_pop_layout();
 
     parent := ui_current_layout();
-    parent.cursor_y += row_h + ui_ctx.style.item_spacing;
+    parent.next_item_y_px += row_h + ui_ctx.style.item_spacing_px;
     /*
     rows and columns are layout containers rather than allocated widgets.
     Propagate their bounds so enclosing scroll regions can measure content
@@ -1109,13 +1111,13 @@ ui_begin_column :: (width: float32 = 0) {
 
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = layout.cursor_x + layout.indent,
-        cursor_y   = layout.cursor_y,
-        origin_x   = layout.cursor_x + layout.indent,
-        origin_y   = layout.cursor_y,
+        next_item_x_px   = layout.next_item_x_px + layout.indent,
+        next_item_y_px   = layout.next_item_y_px,
+        origin_x   = layout.next_item_x_px + layout.indent,
+        origin_y   = layout.next_item_y_px,
         max_w      = w,
         max_h      = layout.max_h,
-        visible_h  = layout.visible_h - (layout.cursor_y - layout.origin_y),
+        visible_h  = layout.visible_h - (layout.next_item_y_px - layout.origin_y),
         row_height = 0,
         indent     = 0,
         content_max_y = 0,
@@ -1124,28 +1126,28 @@ ui_begin_column :: (width: float32 = 0) {
 
 ui_end_column :: () {
     col_layout := ui_current_layout();
-    content_h := col_layout.cursor_y - col_layout.origin_y;
+    content_h := col_layout.next_item_y_px - col_layout.origin_y;
     content_bottom := col_layout.origin_y + content_h;
     ui_pop_layout();
 
     parent := ui_current_layout();
     if parent.mode == .HORIZONTAL {
         if content_h > parent.row_height parent.row_height = content_h;
-        parent.cursor_x = col_layout.origin_x + col_layout.max_w + ui_ctx.style.item_spacing;
+        parent.next_item_x_px = col_layout.origin_x + col_layout.max_w + ui_ctx.style.item_spacing_px;
     } else {
-        parent.cursor_y += content_h + ui_ctx.style.item_spacing;
+        parent.next_item_y_px += content_h + ui_ctx.style.item_spacing_px;
         if content_bottom > parent.content_max_y parent.content_max_y = content_bottom;
     }
 }
 
 ui_indent :: () {
     layout := ui_current_layout();
-    layout.indent += ui_ctx.style.indent_width;
+    layout.indent += ui_ctx.style.indent_width_px;
 }
 
 ui_unindent :: () {
     layout := ui_current_layout();
-    layout.indent -= ui_ctx.style.indent_width;
+    layout.indent -= ui_ctx.style.indent_width_px;
     if layout.indent < 0 layout.indent = 0;
 }
 
@@ -1203,7 +1205,7 @@ ui_begin_window :: (
     if !state_ptr.open return false;
 
     win := state_ptr.rect;
-    title_h := style.window_title_height;
+    title_h := style.window_title_height_px;
 
     title_rect: UI_Rect = .{win.x, win.y, win.w, title_h};
     title_id := ui_hash_fnv1a("#title", id);
@@ -1246,22 +1248,22 @@ ui_begin_window :: (
     }
 
     // draw title bar
-    ui_cmd_rect(title_rect, style.color_window_title_bg);
+    ui_cmd_rect(title_rect, style.color_window_title_bg.vector);
 
     // draw the window expansion control.
     arrow_size: float32 = 8.0;
-    arrow_cx := title_rect.x + style.padding + arrow_size * 0.5;
+    arrow_cx := title_rect.x + style.padding_px + arrow_size * 0.5;
     arrow_cy := title_rect.y + title_h * 0.5;
     if state_ptr.collapsed {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text_disabled);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, false, style.color_text_disabled.vector);
     } else {
-        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text_disabled);
+        ui_draw_expansion_marker(arrow_cx, arrow_cy, arrow_size, true, style.color_text_disabled.vector);
     }
 
     // draw title text
-    arrow_w := style.padding + arrow_size + 4.0;
-    title_text_y := ui_text_baseline_y(title_rect, style.font_size_title);
-    ui_cmd_text(title, title_rect.x + arrow_w, title_text_y, style.font_size_title, style.color_text);
+    arrow_w := style.padding_px + arrow_size + 4.0;
+    title_text_y := ui_text_baseline_y(title_rect, style.font_size_title_px);
+    ui_cmd_text(title, title_rect.x + arrow_w, title_text_y, style.font_size_title_px, style.color_text.vector);
 
     if show_close_button {
         close_rect: UI_Rect = .{
@@ -1281,10 +1283,10 @@ ui_begin_window :: (
         }
 
         if ui_is_hot(close_id) {
-            ui_cmd_rect(close_rect, style.color_bg_hover);
+            ui_cmd_rect(close_rect, style.color_bg_hover.vector);
         }
 
-        x_color := ifx ui_is_hot(close_id) then style.color_text else style.color_text_disabled;
+        x_color := ifx ui_is_hot(close_id) then style.color_text.vector else style.color_text_disabled.vector;
         ui_draw_x_mark(close_rect, x_color, 2.0);
     }
 
@@ -1292,8 +1294,8 @@ ui_begin_window :: (
 
     // draw window body
     body_rect: UI_Rect = .{win.x, win.y + title_h, win.w, win.h - title_h};
-    ui_cmd_rect(body_rect, style.color_window_bg);
-    ui_cmd_rect_outline(win, style.color_border);
+    ui_cmd_rect(body_rect, style.color_window_bg.vector);
+    ui_cmd_rect_outline(win, style.color_border.vector);
 
     // resize handle
     resize_size: float32 = 16.0;
@@ -1322,7 +1324,7 @@ ui_begin_window :: (
     }
 
     // draw resize grip triangle in bottom-right corner
-    grip_color := ifx ui_is_hot(resize_id) then style.color_text else style.color_text_disabled;
+    grip_color := ifx ui_is_hot(resize_id) then style.color_text.vector else style.color_text_disabled.vector;
 
     ui_draw_resize_triangle :: (rect: UI_Rect, color: Vector4, size: float32 = 14.0) {
 
@@ -1352,10 +1354,10 @@ ui_begin_window :: (
     note: scroll input is deferred to ui_end_window
     */
     content_area: UI_Rect = .{
-        body_rect.x + style.padding,
-        body_rect.y + style.padding,
-        body_rect.w - style.padding * 2 - style.scrollbar_width,
-        body_rect.h - style.padding * 2
+        body_rect.x + style.padding_px,
+        body_rect.y + style.padding_px,
+        body_rect.w - style.padding_px * 2 - style.scrollbar_width_px,
+        body_rect.h - style.padding_px * 2
     };
 
     needs_scroll := state_ptr.content_h > content_area.h;
@@ -1366,12 +1368,12 @@ ui_begin_window :: (
         state_ptr.scroll_y = clamp(state_ptr.scroll_y, 0.0, max_scroll);
 
         scrollbar_track: UI_Rect = .{
-            body_rect.x + body_rect.w - style.scrollbar_width - style.padding * 0.5,
-            body_rect.y + style.padding,
-            style.scrollbar_width,
-            body_rect.h - style.padding * 2 - resize_size  // leaving room for resize grip
+            body_rect.x + body_rect.w - style.scrollbar_width_px - style.padding_px * 0.5,
+            body_rect.y + style.padding_px,
+            style.scrollbar_width_px,
+            body_rect.h - style.padding_px * 2 - resize_size  // leaving room for resize grip
         };
-        ui_cmd_rect(scrollbar_track, style.color_scrollbar_bg);
+        ui_cmd_rect(scrollbar_track, style.color_scrollbar_bg.vector);
 
         visible_fraction := content_area.h / state_ptr.content_h;
         grab_h := max(scrollbar_track.h * visible_fraction, 20.0);
@@ -1390,13 +1392,13 @@ ui_begin_window :: (
             state_ptr.scroll_y = clamp(state_ptr.scroll_y, 0.0, max_scroll);
         }
 
-        grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent
-                      else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover
-                      else style.color_scrollbar_grab;
+        grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent.vector
+                      else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover.vector
+                      else style.color_scrollbar_grab.vector;
         ui_cmd_rect(scrollbar_grab_rect, grab_color);
     } else {
         state_ptr.scroll_y = 0;
-        content_area.w += style.scrollbar_width;
+        content_area.w += style.scrollbar_width_px;
     }
 
     // set up clipping and layout for window contents
@@ -1405,8 +1407,8 @@ ui_begin_window :: (
     ui_push_id(title);
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = content_area.x,
-        cursor_y   = content_area.y - state_ptr.scroll_y,
+        next_item_x_px   = content_area.x,
+        next_item_y_px   = content_area.y - state_ptr.scroll_y,
         origin_x   = content_area.x,
         origin_y   = content_area.y - state_ptr.scroll_y,
         max_w      = content_area.w,
@@ -1441,7 +1443,7 @@ ui_end_window :: () {
         // apply scroll here  only if no inner region consumed it
         if !ctx.scroll_consumed && state_ptr.content_h > 0 {
             // reconstruct body_rect from window state
-            title_h := ctx.style.window_title_height;
+            title_h := ctx.style.window_title_height_px;
             body_rect: UI_Rect = .{
                 state_ptr.rect.x,
                 state_ptr.rect.y + title_h,
@@ -1450,7 +1452,7 @@ ui_end_window :: () {
             };
 
             if rect_contains(body_rect, ctx.mouse.x, ctx.mouse.y) {
-                content_area_h := body_rect.h - ctx.style.padding * 2;
+                content_area_h := body_rect.h - ctx.style.padding_px * 2;
                 needs_scroll := state_ptr.content_h > content_area_h;
                 if needs_scroll && ctx.mouse.scroll_y != 0 {
                     state_ptr.scroll_y -= ctx.mouse.scroll_y * 30.0;
@@ -1471,12 +1473,12 @@ ui_begin_panel :: (label: string, height: float32 = 0) {
     style := *ctx.style;
 
     h := ifx height > 0 then height else 200.0;
-    rect := ui_allocate_rect(0, h);
+    rect := ui_allocate_rect_full_width(h);
 
-    ui_cmd_rect(rect, style.color_panel_bg);
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect(rect, style.color_panel_bg.vector);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
-    inner := rect_shrink(rect, style.padding);
+    inner := rect_shrink(rect, style.padding_px);
 
     /*
     a panel owns a content clip. This prevents
@@ -1486,8 +1488,8 @@ ui_begin_panel :: (label: string, height: float32 = 0) {
     ui_push_id(label);
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = inner.x,
-        cursor_y   = inner.y,
+        next_item_x_px   = inner.x,
+        next_item_y_px   = inner.y,
         origin_x   = inner.x,
         origin_y   = inner.y,
         max_w      = inner.w,
@@ -1538,7 +1540,7 @@ ui_begin_scroll_region_ex :: (label: string, height: float32, horizontal_padding
     style := *ctx.style;
     id := ui_get_id(label);
 
-    rect := ui_allocate_rect(0, height);
+    rect := ui_allocate_rect_full_width(height);
 
     state_ptr := table_find_pointer(*ctx.window_states, id);
     if state_ptr == null {
@@ -1554,7 +1556,7 @@ ui_begin_scroll_region_ex :: (label: string, height: float32, horizontal_padding
     // store the rect so ui_end_scroll_region can use it for hit testing
     state_ptr.scroll_region_rect = rect;
 
-    ui_cmd_rect(rect, style.color_panel_bg);
+    ui_cmd_rect(rect, style.color_panel_bg.vector);
 
     max_scroll := state_ptr.content_h - height;
     if max_scroll < 0 max_scroll = 0;
@@ -1562,11 +1564,11 @@ ui_begin_scroll_region_ex :: (label: string, height: float32, horizontal_padding
 
     ui_cmd_scissor_push(rect);
 
-    pad := ifx horizontal_padding >= 0 then horizontal_padding else style.padding;
+    pad := ifx horizontal_padding >= 0 then horizontal_padding else style.padding_px;
     inner_rect: UI_Rect = .{
         rect.x + pad,
         rect.y,
-        rect.w - pad * 2 - style.scrollbar_width,
+        rect.w - pad * 2 - style.scrollbar_width_px,
         rect.h
     };
     if inner_rect.w < 0 inner_rect.w = 0;
@@ -1574,8 +1576,8 @@ ui_begin_scroll_region_ex :: (label: string, height: float32, horizontal_padding
     ui_push_id(label);
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = inner_rect.x,
-        cursor_y   = rect.y - state_ptr.scroll_y,
+        next_item_x_px   = inner_rect.x,
+        next_item_y_px   = rect.y - state_ptr.scroll_y,
         origin_x   = inner_rect.x,
         origin_y   = rect.y - state_ptr.scroll_y,
         max_w      = inner_rect.w,
@@ -1616,12 +1618,12 @@ ui_end_scroll_region :: () {
 
         if max_scroll > 0 {
             track_rect: UI_Rect = .{
-                state_ptr.scroll_region_rect.x + state_ptr.scroll_region_rect.w - style.scrollbar_width,
+                state_ptr.scroll_region_rect.x + state_ptr.scroll_region_rect.w - style.scrollbar_width_px,
                 state_ptr.scroll_region_rect.y,
-                style.scrollbar_width,
+                style.scrollbar_width_px,
                 state_ptr.scroll_region_rect.h
             };
-            ui_cmd_rect(track_rect, style.color_scrollbar_bg);
+            ui_cmd_rect(track_rect, style.color_scrollbar_bg.vector);
 
             visible_fraction := clamp(state_ptr.scroll_region_rect.h / state_ptr.content_h, 0.0, 1.0);
             grab_h := max(track_rect.h * visible_fraction, 20.0);
@@ -1640,9 +1642,9 @@ ui_end_scroll_region :: () {
                 ctx.scroll_consumed = true;
             }
 
-            grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent
-                          else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover
-                          else style.color_scrollbar_grab;
+            grab_color := ifx ui_is_active(scrollbar_id) then style.color_accent.vector
+                          else ifx ui_is_hot(scrollbar_id) then style.color_bg_hover.vector
+                          else style.color_scrollbar_grab.vector;
             ui_cmd_rect(grab_rect, grab_color);
         }
 
@@ -1671,9 +1673,9 @@ ui_begin_tab_bar :: (label: string, selected: *s32, tab_names: [] string) -> s32
 
     for i : 0..tab_names.count-1 {
         tab_id := ui_get_id(tab_names[i]);
-        text_w := msdf_measure_text_pixels(ctx.font, tab_names[i], style.font_size);
-        w := text_w + style.padding * 2;
-        h := style.button_height;
+        text_w := msdf_measure_text_pixels(ctx.font, tab_names[i], style.font_size_px);
+        w := text_w + style.padding_px * 2;
+        h := style.button_height_px;
 
         rect := ui_allocate_rect(w, h);
 
@@ -1687,16 +1689,16 @@ ui_begin_tab_bar :: (label: string, selected: *s32, tab_names: [] string) -> s32
         is_selected := selected.* == cast(s32) i;
 
         bg: Vector4;
-        if is_selected                    bg = style.color_accent;
-        else if ui_is_active(tab_id)      bg = style.color_bg_active;
-        else if ui_is_hot(tab_id)         bg = style.color_bg_hover;
-        else                              bg = style.color_bg;
+        if is_selected                    bg = style.color_accent.vector;
+        else if ui_is_active(tab_id)      bg = style.color_bg_active.vector;
+        else if ui_is_hot(tab_id)         bg = style.color_bg_hover.vector;
+        else                              bg = style.color_bg.vector;
 
         ui_cmd_rect(rect, bg);
 
-        text_x := ui_text_centered_x(rect, tab_names[i], style.font_size);
-        text_y := ui_text_baseline_y(rect, style.font_size);
-        ui_cmd_text(tab_names[i], text_x, text_y, style.font_size, style.color_text);
+        text_x := ui_text_centered_x(rect, tab_names[i], style.font_size_px);
+        text_y := ui_text_baseline_y(rect, style.font_size_px);
+        ui_cmd_text(tab_names[i], text_x, text_y, style.font_size_px, style.color_text.vector);
     }
 
     ui_end_row();
@@ -1747,8 +1749,8 @@ ui_end_table :: () {
 
 ui_table_next_row :: () {
     _ui_table_ctx.current_column = 0;
-    row_h := ui_ctx.style.font_size + ui_ctx.style.padding;
-    _ui_table_ctx.row_rect = ui_allocate_rect(0, row_h);
+    row_h := ui_ctx.style.font_size_px + ui_ctx.style.padding_px;
+    _ui_table_ctx.row_rect = ui_allocate_rect_full_width(row_h);
 }
 
 ui_table_next_column :: (text: string) {
@@ -1766,9 +1768,9 @@ ui_table_next_column :: (text: string) {
     col_w := tc.column_widths[tc.current_column];
     col_rect: UI_Rect = .{col_x, tc.row_rect.y, col_w, tc.row_rect.h};
 
-    text_x := col_rect.x + style.padding * 0.5;
-    text_y := ui_text_baseline_y(col_rect, style.font_size);
-    ui_cmd_text(text, text_x, text_y, style.font_size, style.color_text);
+    text_x := col_rect.x + style.padding_px * 0.5;
+    text_y := ui_text_baseline_y(col_rect, style.font_size_px);
+    ui_cmd_text(text, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     tc.current_column += 1;
 }
@@ -1779,7 +1781,7 @@ ui_table_header_row :: (headers: [] string) {
 
     ui_table_next_row();
 
-    ui_cmd_rect(_ui_table_ctx.row_rect, style.color_bg);
+    ui_cmd_rect(_ui_table_ctx.row_rect, style.color_bg.vector);
 
     for i : 0..headers.count-1 {
         if i >= _ui_table_ctx.column_count break;
@@ -1794,8 +1796,8 @@ ui_selectable :: (label: string, is_selected: bool) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.font_size + style.padding;
-    rect := ui_allocate_rect(0, h);
+    h := style.font_size_px + style.padding_px;
+    rect := ui_allocate_rect_full_width(h);
 
     ui_try_hot(id, rect);
     ui_try_active(id);
@@ -1803,18 +1805,18 @@ ui_selectable :: (label: string, is_selected: bool) -> bool {
     if clicked  ui_emit_audio(.BUTTON_CLICK, id);
 
     bg: Vector4;
-    if is_selected                   bg = style.color_accent;
-    else if ui_is_active(id)         bg = style.color_bg_active;
-    else if ui_is_hot(id)            bg = style.color_bg_hover;
+    if is_selected                   bg = style.color_accent.vector;
+    else if ui_is_active(id)         bg = style.color_bg_active.vector;
+    else if ui_is_hot(id)            bg = style.color_bg_hover.vector;
     else                             bg = .{0, 0, 0, 0};
 
     if bg.w > 0 {
         ui_cmd_rect(rect, bg);
     }
 
-    text_x := rect.x + style.padding;
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := rect.x + style.padding_px;
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return clicked;
 }
@@ -1824,11 +1826,11 @@ ui_selectable :: (label: string, is_selected: bool) -> bool {
 ui_image_placeholder :: (label: string, width: float32, height: float32, tint: Vector4 = .{0.3, 0.3, 0.3, 1}) {
     rect := ui_allocate_rect(width, height);
     ui_cmd_rect(rect, tint);
-    ui_cmd_rect_outline(rect, ui_ctx.style.color_border);
+    ui_cmd_rect_outline(rect, ui_ctx.style.color_border.vector);
 
-    text_x := ui_text_centered_x(rect, label, ui_ctx.style.font_size);
-    text_y := ui_text_baseline_y(rect, ui_ctx.style.font_size);
-    ui_cmd_text(label, text_x, text_y, ui_ctx.style.font_size, ui_ctx.style.color_text_disabled);
+    text_x := ui_text_centered_x(rect, label, ui_ctx.style.font_size_px);
+    text_y := ui_text_baseline_y(rect, ui_ctx.style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, ui_ctx.style.font_size_px, ui_ctx.style.color_text_disabled.vector);
 }
 
 ui_image :: (texture_handle: UI_Texture_Handle, width: float32, height: float32, tint: Vector4 = .{1, 1, 1, 1}) -> UI_Rect {
@@ -1848,18 +1850,17 @@ ui_render_target_view :: (target: *UI_Render_Target, width: float32, height: flo
         ui_cmd_rect(rect, .{0.16, 0.05, 0.05, 1.0});
     }
 
-    ui_cmd_rect_outline(rect, ui_ctx.style.color_border);
+    ui_cmd_rect_outline(rect, ui_ctx.style.color_border.vector);
     return rect;
 }
 
 ui_render_target_view_fill :: (label: string, target: *UI_Render_Target, min_height: float32 = 32, tint: Vector4 = .{1, 1, 1, 1}) -> UI_Render_Target_View_Input {
     ctx := ui_ctx;
 
-    width := ui_available_width();
     height := ui_available_height();
     if height < min_height height = min_height;
 
-    rect := ui_allocate_rect(width, height);
+    rect := ui_allocate_rect_full_width(height);
     target_w := cast(s32) max(rect.w, 1);
     target_h := cast(s32) max(rect.h, 1);
 
@@ -1869,7 +1870,7 @@ ui_render_target_view_fill :: (label: string, target: *UI_Render_Target, min_hei
         ui_cmd_rect(rect, .{0.16, 0.05, 0.05, 1.0});
     }
 
-    ui_cmd_rect_outline(rect, ctx.style.color_border);
+    ui_cmd_rect_outline(rect, ctx.style.color_border.vector);
 
     id := ui_get_id(label);
     hovered := ui_try_hot(id, rect);
@@ -1905,7 +1906,7 @@ ui_same_line :: (spacing: float32 = -1) {
     layout := ui_current_layout();
 
     if layout.mode == .VERTICAL {
-        layout.cursor_y -= ctx.style.item_spacing;
+        layout.next_item_y_px -= ctx.style.item_spacing_px;
     }
 }
 
@@ -1948,7 +1949,7 @@ ui_mouse_over_open_window :: () -> bool {
         if !state.open continue;
         rect := state.rect;
         if state.collapsed {
-            rect.h = ctx.style.window_title_height;
+            rect.h = ctx.style.window_title_height_px;
         }
         if rect_contains(rect, ctx.mouse.x, ctx.mouse.y) return true;
     }
@@ -2005,7 +2006,7 @@ ui_window_title_released_over :: (dragged_title: string, target_title: string) -
     if !ui_ctx.mouse.left_released return false;
     target_rect, ok := ui_window_rect(target_title);
     if !ok return false;
-    title_rect: UI_Rect = .{target_rect.x, target_rect.y, target_rect.w, ui_ctx.style.window_title_height};
+    title_rect: UI_Rect = .{target_rect.x, target_rect.y, target_rect.w, ui_ctx.style.window_title_height_px};
     return rect_contains(title_rect, ui_ctx.mouse.x, ui_ctx.mouse.y);
 }
 
@@ -2014,15 +2015,15 @@ ui_drag_float :: (label: string, value: *float32, speed: float32 = 0.1, min_val:
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.input_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.input_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    label_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, rect.x, label_y, style.font_size, style.color_text);
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
-    drag_x := rect.x + label_w + style.padding;
-    drag_w := rect.w - label_w - style.padding;
+    drag_x := rect.x + label_w + style.padding_px;
+    drag_w := rect.w - label_w - style.padding_px;
     drag_rect: UI_Rect = .{drag_x, rect.y, drag_w, h};
 
     ui_try_hot(id, drag_rect);
@@ -2044,16 +2045,16 @@ ui_drag_float :: (label: string, value: *float32, speed: float32 = 0.1, min_val:
 
     if ui_is_active(id) && ctx.mouse.left_released  ui_emit_audio(.SLIDER_RELEASE, id);
 
-    bg := ifx ui_is_active(id) then style.color_bg_active
-          else ifx ui_is_hot(id) then style.color_bg_hover
-          else style.color_input_bg;
+    bg := ifx ui_is_active(id) then style.color_bg_active.vector
+          else ifx ui_is_hot(id) then style.color_bg_hover.vector
+          else style.color_input_bg.vector;
     ui_cmd_rect(drag_rect, bg);
-    ui_cmd_rect_outline(drag_rect, style.color_border);
+    ui_cmd_rect_outline(drag_rect, style.color_border.vector);
 
     value_text := tprint("%", value.*);
-    value_x := drag_rect.x + style.padding * 0.5;
-    value_y := ui_text_baseline_y(drag_rect, style.font_size);
-    ui_cmd_text(value_text, value_x, value_y, style.font_size, style.color_text);
+    value_x := drag_rect.x + style.padding_px * 0.5;
+    value_y := ui_text_baseline_y(drag_rect, style.font_size_px);
+    ui_cmd_text(value_text, value_x, value_y, style.font_size_px, style.color_text.vector);
 
     return changed;
 }
@@ -2072,15 +2073,15 @@ ui_drag_float_mixed :: (
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.input_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.input_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    label_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, rect.x, label_y, style.font_size, style.color_text);
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
-    drag_x := rect.x + label_w + style.padding;
-    drag_w := rect.w - label_w - style.padding;
+    drag_x := rect.x + label_w + style.padding_px;
+    drag_w := rect.w - label_w - style.padding_px;
     drag_rect: UI_Rect = .{drag_x, rect.y, drag_w, h};
 
     ui_try_hot(id, drag_rect);
@@ -2102,16 +2103,16 @@ ui_drag_float_mixed :: (
 
     if ui_is_active(id) && ctx.mouse.left_released ui_emit_audio(.SLIDER_RELEASE, id);
 
-    bg := ifx ui_is_active(id) then style.color_bg_active
-          else ifx ui_is_hot(id) then style.color_bg_hover
-          else style.color_input_bg;
+    bg := ifx ui_is_active(id) then style.color_bg_active.vector
+          else ifx ui_is_hot(id) then style.color_bg_hover.vector
+          else style.color_input_bg.vector;
     ui_cmd_rect(drag_rect, bg);
-    ui_cmd_rect_outline(drag_rect, style.color_border);
+    ui_cmd_rect_outline(drag_rect, style.color_border.vector);
 
     value_text := ifx mixed && !changed then "" else tprint("%", value.*);
-    value_x := drag_rect.x + style.padding * 0.5;
-    value_y := ui_text_baseline_y(drag_rect, style.font_size);
-    ui_cmd_text(value_text, value_x, value_y, style.font_size, style.color_text);
+    value_x := drag_rect.x + style.padding_px * 0.5;
+    value_y := ui_text_baseline_y(drag_rect, style.font_size_px);
+    ui_cmd_text(value_text, value_x, value_y, style.font_size_px, style.color_text.vector);
 
     return changed;
 }
@@ -2121,15 +2122,15 @@ ui_drag_int :: (label: string, value: *s32, speed: float32 = 0.5, min_val: s32 =
     style := *ctx.style;
     id := ui_get_id(label);
 
-    h := style.input_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.input_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    label_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, rect.x, label_y, style.font_size, style.color_text);
+    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
-    drag_x := rect.x + label_w + style.padding;
-    drag_w := rect.w - label_w - style.padding;
+    drag_x := rect.x + label_w + style.padding_px;
+    drag_w := rect.w - label_w - style.padding_px;
     drag_rect: UI_Rect = .{drag_x, rect.y, drag_w, h};
 
     ui_try_hot(id, drag_rect);
@@ -2152,16 +2153,16 @@ ui_drag_int :: (label: string, value: *s32, speed: float32 = 0.5, min_val: s32 =
 
     if ui_is_active(id) && ctx.mouse.left_released  ui_emit_audio(.SLIDER_RELEASE, id);
 
-    bg := ifx ui_is_active(id) then style.color_bg_active
-          else ifx ui_is_hot(id) then style.color_bg_hover
-          else style.color_input_bg;
+    bg := ifx ui_is_active(id) then style.color_bg_active.vector
+          else ifx ui_is_hot(id) then style.color_bg_hover.vector
+          else style.color_input_bg.vector;
     ui_cmd_rect(drag_rect, bg);
-    ui_cmd_rect_outline(drag_rect, style.color_border);
+    ui_cmd_rect_outline(drag_rect, style.color_border.vector);
 
     value_text := tprint("%", value.*);
-    value_x := drag_rect.x + style.padding * 0.5;
-    value_y := ui_text_baseline_y(drag_rect, style.font_size);
-    ui_cmd_text(value_text, value_x, value_y, style.font_size, style.color_text);
+    value_x := drag_rect.x + style.padding_px * 0.5;
+    value_y := ui_text_baseline_y(drag_rect, style.font_size_px);
+    ui_cmd_text(value_text, value_x, value_y, style.font_size_px, style.color_text.vector);
 
     return changed;
 }
@@ -2172,9 +2173,9 @@ ui_toggle :: (label_on: string, label_off: string, value: *bool) -> bool {
     style := *ctx.style;
     id := ui_get_id(label_on);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size);
-    w := text_w + style.padding * 2;
-    h := style.button_height;
+    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    w := text_w + style.padding_px * 2;
+    h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
 
     ui_try_hot(id, rect);
@@ -2187,21 +2188,21 @@ ui_toggle :: (label_on: string, label_off: string, value: *bool) -> bool {
 
     bg: Vector4;
     if value.* {
-        if ui_is_active(id)        bg = style.color_accent_active;
-        else if ui_is_hot(id)      bg = style.color_accent_hover;
-        else                       bg = style.color_accent;
+        if ui_is_active(id)        bg = style.color_accent_active.vector;
+        else if ui_is_hot(id)      bg = style.color_accent_hover.vector;
+        else                       bg = style.color_accent.vector;
     } else {
-        if ui_is_active(id)        bg = style.color_bg_active;
-        else if ui_is_hot(id)      bg = style.color_bg_hover;
-        else                       bg = style.color_bg;
+        if ui_is_active(id)        bg = style.color_bg_active.vector;
+        else if ui_is_hot(id)      bg = style.color_bg_hover.vector;
+        else                       bg = style.color_bg.vector;
     }
 
     ui_cmd_rect(rect, bg);
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
-    text_x := ui_text_centered_x(rect, label, style.font_size);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(label, text_x, text_y, style.font_size, style.color_text);
+    text_x := ui_text_centered_x(rect, label, style.font_size_px);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(label, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     return clicked;
 }
@@ -2212,10 +2213,10 @@ ui_stat_bar :: (label: string, current: float32, maximum: float32, fill_color: V
     ctx := ui_ctx;
     style := *ctx.style;
 
-    h := style.slider_height;
-    rect := ui_allocate_rect(0, h);
+    h := style.slider_height_px;
+    rect := ui_allocate_rect_full_width(h);
 
-    ui_cmd_rect(rect, style.color_slider_track);
+    ui_cmd_rect(rect, style.color_slider_track.vector);
 
     fraction := clamp(current / maximum, 0.0, 1.0);
     fill_w := fraction * rect.w;
@@ -2224,9 +2225,9 @@ ui_stat_bar :: (label: string, current: float32, maximum: float32, fill_color: V
     }
 
     display := tprint("% : % / %", label, cast(s32) current, cast(s32) maximum);
-    text_x := ui_text_centered_x(rect, display, style.font_size);
-    text_y := ui_text_baseline_y(rect, style.font_size);
-    ui_cmd_text(display, text_x, text_y, style.font_size, style.color_text);
+    text_x := ui_text_centered_x(rect, display, style.font_size_px);
+    text_y := ui_text_baseline_y(rect, style.font_size_px);
+    ui_cmd_text(display, text_x, text_y, style.font_size_px, style.color_text.vector);
 }
 
 // list box
@@ -2240,7 +2241,7 @@ ui_list_box :: (label: string, items: [] string, selected: *s32, visible_count: 
 
     ui_label(label);
 
-    item_h := style.font_size + style.padding;
+    item_h := style.font_size_px + style.padding_px;
     total_h := item_h * cast(float32) visible_count;
 
     scroll := ui_begin_scroll_region(label, total_h);
@@ -2299,6 +2300,12 @@ UI_File_Select_Context_Kind :: enum {
 
 UI_File_Select_State :: struct {
     current_directory: string;
+    history: [..] string;
+    history_index: s32 = -1;
+    places_split: UI_Split = .{value = 180, minimum_first = 108, minimum_second = 180};
+    menu_popup_id: UI_Id;
+    // One-frame notification; ui_file_select still returns true only on confirmation.
+    cancelled: bool;
     entries: [..] UI_File_Select_Entry;
     places: [..] string;
     mode: UI_File_Select_Mode = .FILE;
@@ -2513,16 +2520,115 @@ ui_file_select_collapse_drive_root_slashes :: (path: *string) {
     }
 }
 
-ui_file_select_set_directory :: (state: *UI_File_Select_State, directory: string) {
-    new_directory := ui_file_select_copy_browser_directory(directory);
-    normalize_slashes(new_directory);
-    ui_file_select_collapse_drive_root_slashes(*new_directory);
-    if state.current_directory.count  free(state.current_directory);
-    state.current_directory = new_directory;
+// Apply an owned directory string without adding a navigation-history entry.
+ui_file_select_apply_directory :: (state: *UI_File_Select_State, directory: string) {
+    if state.current_directory.count free(state.current_directory);
+    state.current_directory = directory;
     state.selected_index = -1;
     ui_file_select_set_selected_path(state, "");
     ui_file_select_sync_path_buffer(state);
+    ui_file_select_clear_create_error(state);
     state.needs_refresh = true;
+}
+
+ui_file_select_set_directory :: (state: *UI_File_Select_State, directory: string) -> bool {
+    candidate := copy_temporary_string(directory);
+    normalize_slashes(candidate);
+    ui_file_select_collapse_drive_root_slashes(*candidate);
+    if !is_directory(candidate) {
+        ui_file_select_set_error(state, tprint("Could not open directory: %", directory));
+        return false;
+    }
+    new_directory := ui_file_select_normalized_copy(candidate);
+    if ui_file_select_path_equal(new_directory, state.current_directory) {
+        free(new_directory);
+        ui_file_select_sync_path_buffer(state);
+        ui_file_select_clear_create_error(state);
+        return true;
+    }
+    if state.history.count == 0 && state.current_directory.count > 0 {
+        array_add(*state.history, copy_string(state.current_directory));
+        state.history_index = 0;
+    }
+    // Navigating somewhere new after Back discards the old forward branch.
+    while state.history.count > state.history_index + 1 {
+        free(state.history[state.history.count - 1]);
+        state.history.count -= 1;
+    }
+    array_add(*state.history, copy_string(new_directory));
+    state.history_index = cast(s32) state.history.count - 1;
+    ui_file_select_apply_directory(state, new_directory);
+    return true;
+}
+
+ui_file_select_can_go_back :: (state: *UI_File_Select_State) -> bool {
+    return state.history_index > 0;
+}
+
+ui_file_select_can_go_forward :: (state: *UI_File_Select_State) -> bool {
+    return state.history_index >= 0 && state.history_index + 1 < state.history.count;
+}
+
+ui_file_select_move_history :: (state: *UI_File_Select_State, delta: s32) -> bool {
+    index := state.history_index + delta;
+    if index < 0 || index >= state.history.count return false;
+    directory := state.history[index];
+    if !is_directory(directory) {
+        ui_file_select_set_error(state, tprint("Could not open directory: %", directory));
+        return false;
+    }
+    ui_file_select_apply_directory(state, copy_string(directory));
+    state.history_index = index;
+    return true;
+}
+
+ui_file_select_submit_path :: (state: *UI_File_Select_State) -> bool {
+    edited: string = .{cast(s64) state.path_length, state.path_buffer.data};
+    if edited.count == 0 {
+        ui_file_select_set_error(state, "Enter a directory path");
+        return false;
+    }
+    normalized := copy_temporary_string(edited);
+    normalize_slashes(normalized);
+    path := parse_path(normalized, false);
+    if path.number_of_leading_slashes == 0 && path.header_string.count == 0 && state.current_directory.count > 0 {
+        normalized = ui_file_select_join_path(state.current_directory, normalized);
+    }
+    return ui_file_select_set_directory(state, normalized);
+}
+
+ui_file_select_can_confirm :: (state: *UI_File_Select_State) -> bool {
+    if state.mode == .DIRECTORY return state.current_directory.count > 0 && is_directory(state.current_directory);
+    return state.selected_path.count > 0 && file_exists(state.selected_path) && !is_directory(state.selected_path);
+}
+
+ui_file_select_confirm :: (state: *UI_File_Select_State) -> bool {
+    if !ui_file_select_can_confirm(state) return false;
+    state.cancelled = false;
+    if state.mode == .DIRECTORY ui_file_select_set_selected_path(state, state.current_directory);
+    return true;
+}
+
+ui_file_select_dismiss_popups :: (state: *UI_File_Select_State) {
+    if ui_ctx != null {
+        if (state.menu_popup_id != UI_ID_NONE && ui_ctx.open_popup_id == state.menu_popup_id) ||
+           (state.context_kind != .NONE && ui_ctx.open_popup_id == UI_FILE_SELECT_CONTEXT_MENU_ID) {
+            ui_ctx.open_popup_id = UI_ID_NONE;
+        }
+        if state.create_kind != .NONE {
+            title := ifx state.create_kind == .DIRECTORY then "New Directory" else "New File";
+            ui_set_window_open(title, false);
+        }
+    }
+    state.create_kind = .NONE;
+    state.context_kind = .NONE;
+    ui_file_select_set_context_path(state, "");
+    ui_file_select_clear_create_error(state);
+}
+
+ui_file_select_cancel :: (state: *UI_File_Select_State) {
+    state.cancelled = true;
+    ui_file_select_dismiss_popups(state);
 }
 
 ui_file_select_is_windows_drive_root :: (path: string) -> bool {
@@ -2760,6 +2866,8 @@ ui_file_select_set_mode :: (state: *UI_File_Select_State, mode: UI_File_Select_M
 
 ui_file_select_begin_create :: (state: *UI_File_Select_State, kind: UI_File_Select_Create_Kind) {
     state.create_kind = kind;
+    title := ifx kind == .DIRECTORY then "New Directory" else "New File";
+    ui_set_window_open(title, true);
     state.create_name_length = 0;
     for i: 0..state.create_name_buffer.count - 1 state.create_name_buffer[i] = 0;
     ui_file_select_clear_create_error(state);
@@ -2816,9 +2924,9 @@ ui_file_select_finish_create :: (state: *UI_File_Select_State) -> bool {
 ui_file_select_cell_text :: (text: string, rect: UI_Rect, font_size: float32, color: Vector4, right_reserved: float32 = 0) {
     style := *ui_ctx.style;
     clip_rect := rect;
-    if clip_rect.w <= style.padding return;
+    if clip_rect.w <= style.padding_px return;
     ui_cmd_scissor_push(clip_rect);
-    text_x := rect.x + style.padding;
+    text_x := rect.x + style.padding_px;
     text_y := ui_text_baseline_y(rect, font_size);
     ui_cmd_text(text, text_x, text_y, font_size, color);
     ui_cmd_scissor_pop();
@@ -2836,7 +2944,7 @@ ui_file_select_open_context_menu :: (state: *UI_File_Select_State, kind: UI_File
     state.context_y = ui_ctx.mouse.y;
     ui_file_select_set_context_path(state, path);
     ui_ctx.open_popup_id = UI_FILE_SELECT_CONTEXT_MENU_ID;
-    ui_ctx.popup_rect = .{state.context_x, state.context_y, 180, ui_ctx.style.button_height + ui_ctx.style.padding};
+    ui_ctx.popup_rect = .{state.context_x, state.context_y, 180, ui_ctx.style.button_height_px + ui_ctx.style.padding_px};
 }
 
 ui_file_select_render_row :: (state: *UI_File_Select_State, entry: UI_File_Select_Entry, index: s32, rect: UI_Rect, name_w: float32, size_w: float32) -> (clicked: bool, right_clicked: bool) {
@@ -2853,9 +2961,9 @@ ui_file_select_render_row :: (state: *UI_File_Select_State, entry: UI_File_Selec
     selected := state.selected_index == index;
     bg: Vector4;
     if selected {
-        bg = style.color_accent;
+        bg = style.color_accent.vector;
     } else if ui_is_hot(id) {
-        bg = style.color_bg_hover;
+        bg = style.color_bg_hover.vector;
     } else if index % 2 == 0 {
         bg = .{0.095, 0.10, 0.11, 1};
     } else {
@@ -2867,16 +2975,16 @@ ui_file_select_render_row :: (state: *UI_File_Select_State, entry: UI_File_Selec
     size_rect: UI_Rect = .{rect.x + name_w, rect.y, size_w, rect.h};
     modified_rect: UI_Rect = .{rect.x + name_w + size_w, rect.y, rect.w - name_w - size_w, rect.h};
 
-    ui_cmd_rect(.{size_rect.x, rect.y, 1, rect.h}, style.color_border);
-    ui_cmd_rect(.{modified_rect.x, rect.y, 1, rect.h}, style.color_border);
+    ui_cmd_rect(.{size_rect.x, rect.y, 1, rect.h}, style.color_border.vector);
+    ui_cmd_rect(.{modified_rect.x, rect.y, 1, rect.h}, style.color_border.vector);
 
     display_name := ifx entry.is_directory then tprint("%/", entry.name) else entry.name;
-    text_color := ifx entry.is_directory then .{0.62, 0.78, 1.0, 1} else style.color_text;
+    text_color := ifx entry.is_directory then .{0.62, 0.78, 1.0, 1} else style.color_text.vector;
     if selected text_color = .{1, 1, 1, 1};
 
-    ui_file_select_cell_text(display_name, name_rect, style.font_size, text_color);
-    ui_file_select_cell_text(ui_file_select_format_size(entry), size_rect, style.font_size, style.color_text_disabled);
-    ui_file_select_cell_text(ui_file_select_format_modified(entry), modified_rect, style.font_size, style.color_text_disabled);
+    ui_file_select_cell_text(display_name, name_rect, style.font_size_px, text_color);
+    ui_file_select_cell_text(ui_file_select_format_size(entry), size_rect, style.font_size_px, style.color_text_disabled.vector);
+    ui_file_select_cell_text(ui_file_select_format_modified(entry), modified_rect, style.font_size_px, style.color_text_disabled.vector);
 
     return clicked, right_clicked;
 }
@@ -2898,25 +3006,25 @@ ui_file_select_render_header_cell :: (state: *UI_File_Select_State, label: strin
         ui_emit_audio(.BUTTON_CLICK, id);
     }
 
-    bg := ifx ui_is_active(id) then style.color_bg_active else ifx ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    bg := ifx ui_is_active(id) then style.color_bg_active.vector else ifx ui_is_hot(id) then style.color_bg_hover.vector else style.color_bg.vector;
     ui_cmd_rect(rect, bg);
 
     indicator := ui_file_select_sort_indicator(state, column);
     indicator_reserved: float32 = 0;
     if indicator.count > 0 {
-        indicator_reserved = msdf_measure_text_pixels(ctx.font, indicator, style.font_size) + style.padding * 2;
+        indicator_reserved = msdf_measure_text_pixels(ctx.font, indicator, style.font_size_px) + style.padding_px * 2;
     }
 
     label_rect := rect;
     label_rect.w -= indicator_reserved;
-    ui_file_select_cell_text(label, label_rect, style.font_size, style.color_text_disabled);
+    ui_file_select_cell_text(label, label_rect, style.font_size_px, style.color_text_disabled.vector);
 
     if indicator.count > 0 {
-        text_y := ui_text_baseline_y(rect, style.font_size);
-        indicator_w := msdf_measure_text_pixels(ctx.font, indicator, style.font_size);
+        text_y := ui_text_baseline_y(rect, style.font_size_px);
+        indicator_w := msdf_measure_text_pixels(ctx.font, indicator, style.font_size_px);
         indicator_rect: UI_Rect = .{rect.x + rect.w - indicator_reserved, rect.y, indicator_reserved, rect.h};
         ui_cmd_scissor_push(indicator_rect);
-        ui_cmd_text(indicator, rect.x + rect.w - indicator_w - style.padding, text_y, style.font_size, style.color_text);
+        ui_cmd_text(indicator, rect.x + rect.w - indicator_w - style.padding_px, text_y, style.font_size_px, style.color_text.vector);
         ui_cmd_scissor_pop();
     }
 }
@@ -2935,7 +3043,7 @@ ui_file_select_drag_divider :: (label: string, rect: UI_Rect, left_fraction: *fl
         right_fraction.* -= delta;
     }
 
-    color := ifx ui_is_active(id) then style.color_accent else ifx ui_is_hot(id) then style.color_accent_hover else style.color_border;
+    color := ifx ui_is_active(id) then style.color_accent.vector else ifx ui_is_hot(id) then style.color_accent_hover.vector else style.color_border.vector;
     ui_cmd_rect(rect, color);
 }
 
@@ -3006,28 +3114,17 @@ ui_file_select_render_places :: (state: *UI_File_Select_State, rect: UI_Rect) {
     style := *ctx.style;
 
     ui_cmd_rect(rect, .{0.105, 0.11, 0.12, 1});
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
-    ui_push_layout(.{
-        mode       = .VERTICAL,
-        cursor_x   = rect.x + style.padding,
-        cursor_y   = rect.y + style.padding,
-        origin_x   = rect.x + style.padding,
-        origin_y   = rect.y + style.padding,
-        max_w      = rect.w - style.padding * 2,
-        max_h      = rect.h - style.padding * 2,
-        visible_h  = rect.h - style.padding * 2,
-        row_height = 0,
-        indent     = 0,
-        content_max_y = rect.y + style.padding,
-    });
+    pane := ui_pane(ui_get_id("places_pane"), rect);
+    ui_begin_pane(pane);
+    ui_begin_scroll_region_ex("places_scroll", max(0.0, rect.h), 0);
     ui_push_id("places");
 
-    ui_label_disabled("Places");
-    row_h := style.font_size + style.padding;
+    row_h := style.font_size_px + style.padding_px;
     for i: 0..state.places.count-1 {
         place := state.places[i];
-        row := ui_allocate_rect(0, row_h);
+        row := ui_allocate_rect_full_width(row_h);
         id := ui_get_id(place);
 
         ui_try_hot(id, row);
@@ -3036,12 +3133,12 @@ ui_file_select_render_places :: (state: *UI_File_Select_State, rect: UI_Rect) {
         selected := ui_file_select_path_equal(place, state.current_directory);
         bg: Vector4;
         if selected       bg = .{0.16, 0.25, 0.36, 1};
-        else if ui_is_hot(id) bg = style.color_bg_hover;
+        else if ui_is_hot(id) bg = style.color_bg_hover.vector;
         else              bg = .{0.105, 0.11, 0.12, 1};
         ui_cmd_rect(row, bg);
 
         label := ui_file_select_place_label(place);
-        ui_file_select_cell_text(label, row, style.font_size, style.color_text);
+        ui_file_select_cell_text(label, row, style.font_size_px, style.color_text.vector);
 
         if ui_was_clicked(id) {
             ui_file_select_set_directory(state, place);
@@ -3053,7 +3150,8 @@ ui_file_select_render_places :: (state: *UI_File_Select_State, rect: UI_Rect) {
     }
 
     ui_pop_id();
-    ui_pop_layout();
+    ui_end_scroll_region();
+    ui_end_pane();
 }
 
 ui_file_select_render_context_menu :: (state: *UI_File_Select_State) {
@@ -3063,15 +3161,15 @@ ui_file_select_render_context_menu :: (state: *UI_File_Select_State) {
     if ctx.open_popup_id != id || state.context_kind == .NONE return;
 
     label := ifx state.context_kind == .PLACE then "Remove from Places" else "Add to Places";
-    rect: UI_Rect = .{state.context_x, state.context_y, 190, style.button_height};
+    rect: UI_Rect = .{state.context_x, state.context_y, 190, style.button_height_px};
     ctx.popup_rect = rect;
 
     was_drawing_overlay := ctx.drawing_overlay;
     ctx.drawing_overlay = true;
     defer ctx.drawing_overlay = was_drawing_overlay;
 
-    ui_cmd_rect(rect, style.color_window_bg);
-    ui_cmd_rect_outline(rect, style.color_border);
+    ui_cmd_rect(rect, style.color_window_bg.vector);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
 
     item_id := ui_hash_fnv1a(label, id);
     is_hovered := rect_contains(rect, ctx.mouse.x, ctx.mouse.y);
@@ -3082,9 +3180,9 @@ ui_file_select_render_context_menu :: (state: *UI_File_Select_State) {
         }
     }
 
-    bg := ifx ctx.active == item_id then style.color_bg_active else ifx is_hovered then style.color_bg_hover else style.color_window_bg;
+    bg := ifx ctx.active == item_id then style.color_bg_active.vector else ifx is_hovered then style.color_bg_hover.vector else style.color_window_bg.vector;
     ui_cmd_rect(rect, bg);
-    ui_cmd_text(label, rect.x + style.padding, ui_text_baseline_y(rect, style.font_size), style.font_size, style.color_text);
+    ui_cmd_text(label, rect.x + style.padding_px, ui_text_baseline_y(rect, style.font_size_px), style.font_size_px, style.color_text.vector);
 
     if is_hovered && ctx.active == item_id && ctx.mouse.left_released {
         if state.context_kind == .PLACE {
@@ -3100,121 +3198,212 @@ ui_file_select_render_context_menu :: (state: *UI_File_Select_State) {
     }
 }
 
-ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory: string = "", mode: UI_File_Select_Mode = .FILE) -> bool {
-    if !state.initialized {
-        initial_directory := start_directory;
-        if initial_directory.count == 0 {
-            initial_directory = get_working_directory();
-        }
+// Pure layout shared by rendering and noninteractive geometry checks.
+UI_File_Select_Layout :: struct {
+    split: UI_Split_Layout;
+    left_toolbar, right_toolbar: UI_Rect;
+    places, files, footer: UI_Rect;
+    back, forward, up, path_editor, menu: UI_Rect;
+    confirm, cancel, status: UI_Rect;
+}
 
-        state.current_directory = copy_string(initial_directory);
+ui_file_select_compute_layout :: (split: UI_Split, bounds: UI_Rect, requested_toolbar_h: float32,
+                                 requested_footer_h: float32, gap: float32, action_w: float32) -> UI_File_Select_Layout {
+    rect := UI_Rect.{bounds.x, bounds.y, max(0.0, bounds.w), max(0.0, bounds.h)};
+    footer_h := clamp(requested_footer_h, 0.0, rect.h);
+    content := rect;
+    content.h = max(0.0, rect.h - footer_h - gap);
+    panes := ui_split_layout(split, content);
+    toolbar_h := clamp(requested_toolbar_h, 0.0, content.h);
+    result: UI_File_Select_Layout;
+    result.split = panes;
+    result.left_toolbar = .{panes.first.x, rect.y, panes.first.w, toolbar_h};
+    result.right_toolbar = .{panes.second.x, rect.y, panes.second.w, toolbar_h};
+    body_y := rect.y + min(content.h, toolbar_h + gap);
+    body_h := max(0.0, content.h - toolbar_h - gap);
+    result.places = .{panes.first.x, body_y, panes.first.w, body_h};
+    result.files = .{panes.second.x, body_y, panes.second.w, body_h};
+    nav_w := max(0.0, min(toolbar_h, (panes.first.w - gap * 2) / 3));
+    result.back = .{panes.first.x, rect.y, nav_w, toolbar_h};
+    result.forward = .{panes.first.x + nav_w + gap, rect.y, nav_w, toolbar_h};
+    result.up = .{panes.first.x + (nav_w + gap) * 2, rect.y, nav_w, toolbar_h};
+    menu_w := min(toolbar_h, panes.second.w);
+    result.menu = .{panes.second.x + panes.second.w - menu_w, rect.y, menu_w, toolbar_h};
+    result.path_editor = .{panes.second.x, rect.y, max(0.0, panes.second.w - menu_w - gap), toolbar_h};
+    result.footer = .{rect.x, rect.y + rect.h - footer_h, rect.w, footer_h};
+    cancel_w := min(72.0, max(0.0, (rect.w - gap) * 0.5));
+    confirm_w := min(action_w, max(0.0, rect.w - cancel_w - gap));
+    result.cancel = .{rect.x + rect.w - cancel_w, result.footer.y, cancel_w, footer_h};
+    result.confirm = .{result.cancel.x - gap - confirm_w, result.footer.y, confirm_w, footer_h};
+    result.status = .{rect.x, result.footer.y, max(0.0, result.confirm.x - rect.x - gap), footer_h};
+    return result;
+}
+
+// Fixed-rectangle controls keep toolbars and footer compact. Disabled controls never claim input.
+ui_file_select_toolbar_button :: (label: string, text: string, rect: UI_Rect, enabled: bool = true, centered: bool = true) -> bool {
+    if rect.w <= 0 || rect.h <= 0 return false;
+    style := *ui_ctx.style;
+    id := ui_get_id(label);
+    if enabled {
+        ui_try_hot(id, rect);
+        ui_try_active(id);
+    }
+    bg := ifx enabled && ui_is_active(id) then style.color_bg_active else
+          ifx enabled && ui_is_hot(id) then style.color_bg_hover else style.color_bg;
+    color := ifx enabled then style.color_text else style.color_text_disabled;
+    ui_cmd_rect(rect, bg.vector);
+    ui_cmd_rect_outline(rect, style.color_border.vector);
+    ui_cmd_scissor_push(rect);
+    x := ifx centered then ui_text_centered_x(rect, text, style.font_size_px) else rect.x + style.padding_px;
+    ui_cmd_text(text, x, ui_text_baseline_y(rect, style.font_size_px), style.font_size_px, color.vector);
+    ui_cmd_scissor_pop();
+    clicked := enabled && ui_was_clicked(id);
+    if clicked ui_emit_audio(.BUTTON_CLICK, id);
+    return clicked;
+}
+
+ui_file_select_render_path_editor :: (state: *UI_File_Select_State, rect: UI_Rect) {
+    if rect.w <= 0 || rect.h <= 0 return;
+    field_rect := rect;
+    field_rect.y += max(0.0, (rect.h - ui_ctx.style.input_height_px) * 0.5);
+    ui_begin_pane(ui_pane(ui_get_id("path_editor"), field_rect));
+    id := ui_get_id("");
+    was_focused := ui_is_focused(id);
+    ui_text_input("", *state.path_buffer, *state.path_length, rect.w);
+    if was_focused {
+        for i: 0..ui_ctx.keyboard.key_count-1 {
+            if ui_ctx.keyboard.keys_pressed[i] == .ENTER {
+                ui_file_select_submit_path(state);
+                break;
+            }
+        }
+    }
+    ui_end_pane();
+}
+
+ui_file_select_render_options :: (state: *UI_File_Select_State, anchor: UI_Rect) {
+    ctx := ui_ctx;
+    if ctx.open_popup_id != state.menu_popup_id || state.menu_popup_id == UI_ID_NONE return;
+    style := *ctx.style;
+    height := style.button_height_px * 3;
+    width := min(220.0, ctx.window_w);
+    rect := UI_Rect.{max(0.0, anchor.x + anchor.w - width),
+                     max(0.0, min(anchor.y + anchor.h + 2, ctx.window_h - height)), width, height};
+    ctx.popup_rect = rect;
+    previous_overlay := ctx.drawing_overlay;
+    previous_popup_content := ctx.in_popup_content;
+    previous_scissor_depth := ctx.scissor_stack_depth;
+    previous_scissors := ctx.scissor_stack;
+    ctx.drawing_overlay = true;
+    ctx.in_popup_content = true;
+    ctx.scissor_stack_depth = 0;
+    defer {
+        ctx.drawing_overlay = previous_overlay;
+        ctx.in_popup_content = previous_popup_content;
+        ctx.scissor_stack_depth = previous_scissor_depth;
+        ctx.scissor_stack = previous_scissors;
+    }
+    ui_cmd_scissor_push(rect);
+    ui_push_id("options_popup");
+    row := UI_Rect.{rect.x, rect.y, rect.w, style.button_height_px};
+    ui_cmd_rect(row, style.color_window_bg.vector);
+    ui_begin_pane(ui_pane(ui_get_id("dotfiles_row"), row));
+    checkbox_layout := ui_current_layout();
+    checkbox_layout.next_item_x_px += style.padding_px;
+    checkbox_h := max(style.checkbox_size_px, style.font_size_px) + style.padding_px;
+    checkbox_layout.next_item_y_px += max(0.0, (row.h - checkbox_h) * 0.5);
+    if ui_checkbox("Show dotfiles", *state.show_dotfiles) state.needs_refresh = true;
+    ui_end_pane();
+    row.y += row.h;
+    if ui_file_select_toolbar_button("new_file", "New File", row, centered = false) {
+        ui_file_select_begin_create(state, .FILE);
+        ctx.open_popup_id = UI_ID_NONE;
+    }
+    row.y += row.h;
+    if ui_file_select_toolbar_button("new_directory", "New Directory", row, centered = false) {
+        ui_file_select_begin_create(state, .DIRECTORY);
+        ctx.open_popup_id = UI_ID_NONE;
+    }
+    ui_pop_id();
+    ui_cmd_scissor_pop();
+    for i: 0..ctx.keyboard.key_count-1 {
+        if ctx.keyboard.keys_pressed[i] == .ESCAPE ctx.open_popup_id = UI_ID_NONE;
+    }
+}
+
+// true means confirmed; state.cancelled is a separate one-frame cancellation notification.
+ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory: string = "", mode: UI_File_Select_Mode = .FILE) -> bool {
+    state.cancelled = false;
+    if !state.initialized {
+        initial_directory := ifx start_directory.count > 0 then start_directory else get_working_directory();
+        if !ui_file_select_set_directory(state, initial_directory) {
+            ui_file_select_set_directory(state, get_working_directory());
+        }
         state.mode = mode;
         state.initialized = true;
-        state.needs_refresh = true;
-        ui_file_select_sync_path_buffer(state);
     } else {
         ui_file_select_set_mode(state, mode);
     }
-
     ui_file_select_load_places(state);
-
-    if state.needs_refresh {
-        ui_file_select_refresh(state);
-    }
-
+    if state.needs_refresh ui_file_select_refresh(state);
     ui_push_id(label);
     defer ui_pop_id();
-
-    heading := ifx state.mode == .DIRECTORY then "Directories" else label;
-    ui_label(heading);
-    ui_text_input("Path", *state.path_buffer, *state.path_length);
-
-    changed := false;
-
-    ui_begin_row();
-    old_show_dotfiles := state.show_dotfiles;
-    ui_checkbox("Show dotfiles", *state.show_dotfiles);
-    if state.show_dotfiles != old_show_dotfiles {
-        state.needs_refresh = true;
+    ctx := ui_ctx;
+    style := *ctx.style;
+    row_h := style.font_size_px + style.padding_px;
+    action_label := ifx state.mode == .DIRECTORY then "Select Directory" else "Open";
+    action_w := max(72.0, msdf_measure_text_pixels(ctx.font, action_label, style.font_size_px) + style.padding_px * 2);
+    toolbar_h := max(style.button_height_px, style.input_height_px);
+    bounds := ui_allocate_rect_full();
+    geometry := ui_file_select_compute_layout(state.places_split, bounds, toolbar_h, style.button_height_px, style.item_spacing_px, action_w);
+    split_bounds := UI_Rect.{bounds.x, bounds.y, bounds.w, geometry.split.first.h};
+    ui_update_split("places_divider", *state.places_split, split_bounds);
+    geometry = ui_file_select_compute_layout(state.places_split, bounds, toolbar_h, style.button_height_px, style.item_spacing_px, action_w);
+    if ui_file_select_toolbar_button("back", "<", geometry.back, ui_file_select_can_go_back(state)) {
+        ui_file_select_move_history(state, -1);
     }
-    ui_end_row();
-
-    ui_begin_row();
-    if ui_button("Go") {
-        edited_path: string;
-        edited_path.data = state.path_buffer.data;
-        edited_path.count = state.path_length;
-        ui_file_select_set_directory(state, edited_path);
+    if ui_is_hot(ui_get_id("back")) ui_set_tooltip("Back");
+    if ui_file_select_toolbar_button("forward", ">", geometry.forward, ui_file_select_can_go_forward(state)) {
+        ui_file_select_move_history(state, 1);
     }
-    if ui_button("Up") {
-        parent := ui_file_select_parent_directory(state.current_directory);
+    if ui_is_hot(ui_get_id("forward")) ui_set_tooltip("Forward");
+    parent := ui_file_select_parent_directory(state.current_directory);
+    can_go_up := !ui_file_select_path_equal(parent, state.current_directory);
+    if ui_file_select_toolbar_button("up", "^", geometry.up, can_go_up) {
         ui_file_select_set_directory(state, parent);
     }
-    if ui_button("Refresh") {
-        state.needs_refresh = true;
+    if ui_is_hot(ui_get_id("up")) ui_set_tooltip("Up");
+    ui_file_select_render_path_editor(state, geometry.path_editor);
+    state.menu_popup_id = ui_get_id("options");
+    previous_popup_content := ctx.in_popup_content;
+    if ctx.open_popup_id == state.menu_popup_id ctx.in_popup_content = true;
+    menu_clicked := ui_file_select_toolbar_button("options", "", geometry.menu);
+    ctx.in_popup_content = previous_popup_content;
+    if menu_clicked {
+        if ctx.open_popup_id == state.menu_popup_id ctx.open_popup_id = UI_ID_NONE;
+        else {
+            ctx.open_popup_id = state.menu_popup_id;
+            ctx.popup_rect = geometry.menu;
+        }
     }
-    if ui_button("Debug") {
-        log("file browser: dir='%', entries=%, selected_index=%, selected='%', columns(name=%, size=%), show_dotfiles=%\n",
-            state.current_directory,
-            state.entries.count,
-            state.selected_index,
-            state.selected_path,
-            state.name_column_width,
-            state.size_column_width,
-            state.show_dotfiles
-        );
+    for line: 0..2 {
+        y := geometry.menu.y + geometry.menu.h * 0.5 + (cast(float32) line - 1) * 5;
+        ui_cmd_rect(.{geometry.menu.x + geometry.menu.w * 0.25, y, geometry.menu.w * 0.5, 1}, style.color_text.vector);
     }
-    ui_end_row();
-
-    if ui_checkbox("Show dotfiles", *state.show_dotfiles) {
-        state.needs_refresh = true;
-    }
-
-    ui_begin_row();
-    if ui_button("New File") {
-        ui_file_select_begin_create(state, .FILE);
-    }
-    if ui_button("New Directory") {
-        ui_file_select_begin_create(state, .DIRECTORY);
-    }
-    ui_end_row();
-
-    if state.create_error.count > 0 {
-        ui_label_colored(state.create_error, .{1.0, 0.35, 0.25, 1.0});
-    }
-
-    ui_label(tprint("Current: %", state.current_directory));
-
-    style := *ui_ctx.style;
-    row_h := style.font_size + style.padding;
-    reserved_h := row_h + style.button_height + style.item_spacing * 3;
-    table_total_h := ui_available_height() - reserved_h;
-    if table_total_h < row_h table_total_h = row_h;
-
-    table_outer := ui_allocate_rect(0, table_total_h);
-    show_places := table_outer.w >= 360;
-    places_w: float32 = 0;
-    browser_gap: float32 = 0;
-    if show_places {
-        places_w = clamp(table_outer.w * 0.26, 120.0, 180.0);
-        browser_gap = style.item_spacing;
-    }
-
-    places_rect: UI_Rect = .{table_outer.x, table_outer.y, places_w, table_outer.h};
-    browser_rect: UI_Rect = .{table_outer.x + places_w + browser_gap, table_outer.y, table_outer.w - places_w - browser_gap, table_outer.h};
-    if browser_rect.w < 0 browser_rect.w = 0;
-
-    if show_places {
-        ui_file_select_render_places(state, places_rect);
-    }
-
-    table_scroller_h := browser_rect.h - row_h;
+    if ui_is_hot(state.menu_popup_id) ui_set_tooltip("Options");
+    ui_file_select_render_places(state, geometry.places);
+    if state.needs_refresh ui_file_select_refresh(state);
+    ui_draw_split("places_divider", geometry.split);
+    browser_rect := geometry.files;
+    ui_begin_pane(ui_pane(ui_get_id("file_list_pane"), browser_rect));
+    header_h := min(row_h, browser_rect.h);
+    table_scroller_h := browser_rect.h - header_h;
     if table_scroller_h < 0 table_scroller_h = 0;
-    table_w := browser_rect.w - style.scrollbar_width;
+    table_w := browser_rect.w - style.scrollbar_width_px;
     if table_w < 0 table_w = 0;
     name_w, size_w, modified_w := ui_file_select_column_widths(state, table_w);
 
-    header_rect: UI_Rect = .{browser_rect.x, browser_rect.y, table_w, row_h};
+    header_rect: UI_Rect = .{browser_rect.x, browser_rect.y, table_w, header_h};
     name_header: UI_Rect = .{header_rect.x, header_rect.y, name_w, header_rect.h};
     size_header: UI_Rect = .{header_rect.x + name_w, header_rect.y, size_w, header_rect.h};
     modified_header: UI_Rect = .{header_rect.x + name_w + size_w, header_rect.y, modified_w, header_rect.h};
@@ -3233,21 +3422,21 @@ ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory:
 
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = browser_rect.x,
-        cursor_y   = browser_rect.y + row_h,
+        next_item_x_px   = browser_rect.x,
+        next_item_y_px   = browser_rect.y + header_h,
         origin_x   = browser_rect.x,
-        origin_y   = browser_rect.y + row_h,
+        origin_y   = browser_rect.y + header_h,
         max_w      = browser_rect.w,
         max_h      = table_scroller_h,
         visible_h  = table_scroller_h,
         row_height = 0,
         indent     = 0,
-        content_max_y = browser_rect.y + row_h,
+        content_max_y = browser_rect.y + header_h,
     });
     ui_begin_scroll_region_ex("file_select_entries", table_scroller_h, 0);
     for i : 0..state.entries.count-1 {
         entry := state.entries[i];
-        rect := ui_allocate_rect(0, row_h);
+        rect := ui_allocate_rect_full_width(row_h);
         clicked, right_clicked := ui_file_select_render_row(state, entry, cast(s32) i, rect, name_w, size_w);
         if right_clicked && entry.is_directory {
             ui_file_select_open_context_menu(state, .ENTRY_DIRECTORY, entry.full_path, cast(s32) i);
@@ -3255,6 +3444,7 @@ ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory:
         if clicked {
             if entry.is_directory {
                 ui_file_select_set_directory(state, entry.full_path);
+                break;
             } else {
                 state.selected_index = cast(s32) i;
                 ui_file_select_set_selected_path(state, entry.full_path);
@@ -3263,31 +3453,20 @@ ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory:
     }
     ui_end_scroll_region();
     ui_pop_layout();
+    ui_end_pane();
     ui_file_select_render_context_menu(state);
 
-    if state.selected_path.count > 0 {
-        ui_label(tprint("Selected: %", state.selected_path));
-    } else {
-        selected_text := ifx state.mode == .DIRECTORY then tprint("Selected: current directory") else "Selected: <none>";
-        ui_label_disabled(selected_text);
-    }
 
-    ui_begin_row();
-    action_label := ifx state.mode == .DIRECTORY then "Select Directory" else "Open";
-    if ui_button(action_label) {
-        if state.mode == .DIRECTORY {
-            ui_file_select_set_selected_path(state, state.current_directory);
-            changed = true;
-        } else if state.selected_path.count > 0 {
-            changed = true;
-        }
+    status := ifx state.create_error.count > 0 then state.create_error else
+              ifx state.selected_path.count > 0 then state.selected_path else
+              ifx state.mode == .DIRECTORY then state.current_directory else "No file selected";
+    ui_file_select_cell_text(status, geometry.status, style.font_size_px, style.color_text_disabled.vector);
+    changed := false;
+    if ui_file_select_toolbar_button("confirm", action_label, geometry.confirm, ui_file_select_can_confirm(state)) {
+        changed = ui_file_select_confirm(state);
     }
-    if ui_button("Clear") {
-        state.selected_index = -1;
-        ui_file_select_set_selected_path(state, "");
-    }
-    ui_end_row();
-
+    if ui_file_select_toolbar_button("cancel", "Cancel", geometry.cancel) ui_file_select_cancel(state);
+    ui_file_select_render_options(state, geometry.menu);
     return changed;
 }
 
@@ -3321,6 +3500,10 @@ ui_file_select_create_dialog :: (state: *UI_File_Select_State) {
 ui_file_select_destroy :: (state: *UI_File_Select_State) {
     ui_file_select_free_entries(state);
     ui_file_select_free_places(state);
+    array_free(state.entries);
+    array_free(state.places);
+    for state.history free(it);
+    array_free(state.history);
     if state.current_directory.count  free(state.current_directory);
     if state.selected_path.count      free(state.selected_path);
     if state.context_path.count       free(state.context_path);
@@ -3345,10 +3528,10 @@ ui_end_disabled :: () {
 // style stack
 
 UI_Style_Var :: enum {
-    FONT_SIZE;
-    PADDING;
-    ITEM_SPACING;
-    BUTTON_HEIGHT;
+    FONT_SIZE_PX;
+    PADDING_PX;
+    ITEM_SPACING_PX;
+    BUTTON_HEIGHT_PX;
 }
 
 _ui_style_backup: [16] float32;
@@ -3360,18 +3543,18 @@ ui_push_style_float :: (variable: UI_Style_Var, value: float32) {
     assert(idx < 16, "Style stack overflow");
 
     if variable == {
-        case .FONT_SIZE;
-            _ui_style_backup[idx] = style.font_size;
-            style.font_size = value;
-        case .PADDING;
-            _ui_style_backup[idx] = style.padding;
-            style.padding = value;
-        case .ITEM_SPACING;
-            _ui_style_backup[idx] = style.item_spacing;
-            style.item_spacing = value;
-        case .BUTTON_HEIGHT;
-            _ui_style_backup[idx] = style.button_height;
-            style.button_height = value;
+        case .FONT_SIZE_PX;
+            _ui_style_backup[idx] = style.font_size_px;
+            style.font_size_px = value;
+        case .PADDING_PX;
+            _ui_style_backup[idx] = style.padding_px;
+            style.padding_px = value;
+        case .ITEM_SPACING_PX;
+            _ui_style_backup[idx] = style.item_spacing_px;
+            style.item_spacing_px = value;
+        case .BUTTON_HEIGHT_PX;
+            _ui_style_backup[idx] = style.button_height_px;
+            style.button_height_px = value;
     }
     _ui_style_backup_count += 1;
 }
@@ -3383,14 +3566,14 @@ ui_pop_style_float :: (variable: UI_Style_Var) {
 
     style := *ui_ctx.style;
     if variable == {
-        case .FONT_SIZE;     style.font_size = _ui_style_backup[idx];
-        case .PADDING;       style.padding = _ui_style_backup[idx];
-        case .ITEM_SPACING;  style.item_spacing = _ui_style_backup[idx];
-        case .BUTTON_HEIGHT; style.button_height = _ui_style_backup[idx];
+        case .FONT_SIZE_PX;     style.font_size_px = _ui_style_backup[idx];
+        case .PADDING_PX;       style.padding_px = _ui_style_backup[idx];
+        case .ITEM_SPACING_PX;  style.item_spacing_px = _ui_style_backup[idx];
+        case .BUTTON_HEIGHT_PX; style.button_height_px = _ui_style_backup[idx];
     }
 }
 
-_ui_color_backup: [16] Vector4;
+_ui_color_backup: [16] RGBA_Color;
 _ui_color_backup_count: s32 = 0;
 
 UI_Color_Var :: enum {
@@ -3400,7 +3583,7 @@ UI_Color_Var :: enum {
     BORDER;
 }
 
-ui_push_style_color :: (variable: UI_Color_Var, value: Vector4) {
+ui_push_style_color :: (variable: UI_Color_Var, value: RGBA_Color) {
     style := *ui_ctx.style;
     idx := _ui_color_backup_count;
     assert(idx < 16, "Color style stack overflow");

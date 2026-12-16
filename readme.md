@@ -21,9 +21,24 @@ identity:
 
 layout:
   A stack of layout regions, each either VERTICAL (top-to-bottom) or
-  HORIZONTAL (left-to-right). ui_allocate_rect() consumes space from the
+  HORIZONTAL (left-to-right). UI_Layout.next_item_x_px and next_item_y_px
+  mark the next item placement; horizontal indent is added separately in
+  vertical layouts.
+  ui_allocate_rect() consumes space from the
   current layout and advances its cursor. Nested layouts enable windows,
   panels, scroll regions, and row groupings.
+  ui_allocate_rect(width_px, height_px) uses exact dimensions, including zero
+  and negative values; nonpositive widths never mean fill. Use
+  ui_allocate_rect_full_width(height_px), ui_allocate_rect_full_height(width_px),
+  or ui_allocate_rect_full() for explicit fill. Full width uses available width
+  (max_w minus indent), including in horizontal rows; it does not subtract the
+  row cursor's horizontal advance. Full height uses remaining visible height
+  below the current cursor, clamped at zero by ui_available_height().
+  Each helper allocates immediately with normal cursor/item-spacing behavior;
+  none reserves room for later widgets. Full-width widgets therefore consume
+  the container width even in rows. ui_spacing keeps an exact zero width;
+  ui_text_input keeps its optional nonpositive-width argument as widget-level
+  automatic width, resolving it through the full-width helper.
 
 draw commands:
   Widgets don't render directly instead they push commands (geometry, text,
@@ -39,6 +54,22 @@ persisted state:
 style:
   All colors, sizes, spacing, and timing are in one UI_Style struct.
   ui_default_style() provides a dark theme.
+  Pixel measurements use an _px suffix (font_size_px, padding_px, etc.);
+  tooltip_delay remains in seconds. Pixel override enum names use _PX.
+  Style colors and ui_push_style_color use tbx/math RGBA_Color (r, g, b, a).
+  Use color.vector explicitly when passing one to a Vector4 draw/widget API;
+  generic draw buffers retain their Vector4 layout.
 
 coordinates:
   Pixel-space, top-left origin, Y-down. Converted to OpenGL NDC only at render time.
+
+file selector:
+  ui_file_select uses resizable Places/file panes and equal-height toolbars.
+  Back/Forward keep history; a new location after Back discards the forward branch.
+  Enter submits the editable path; typing alone never navigates. Relative paths
+  resolve from the current directory. The options menu owns dotfiles and creation.
+  Open/Select Directory and Cancel are bottom-right; invalid selections cannot
+  confirm. The bool result still means confirmation only. state.cancelled is a
+  separate pulse reset by the next ui_file_select call; callers should dismiss
+  their selector on cancellation. ui_file_select_dismiss_popups hides its child
+  dialog/menu without clearing history or selection. Destroy state on teardown.

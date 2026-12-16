@@ -1,5 +1,6 @@
 #import "Basic";
 #import "Math";
+#import "tbx/math";
 #import "Hash_Table";
 #import "String";
 
@@ -256,44 +257,45 @@ MAX_AUDIO_EVENTS_PER_FRAME :: 64;
 // style
 
 UI_Style :: struct {
-    color_bg:              Vector4;
-    color_bg_hover:        Vector4;
-    color_bg_active:       Vector4;
-    color_border:          Vector4;
-    color_text:            Vector4;
-    color_text_disabled:   Vector4;
-    color_accent:          Vector4;
-    color_accent_hover:    Vector4;
-    color_accent_active:   Vector4;
-    color_slider_track:    Vector4;
-    color_slider_grab:     Vector4;
-    color_window_bg:       Vector4;
-    color_window_title_bg: Vector4;
-    color_panel_bg:        Vector4;
-    color_separator:       Vector4;
-    color_input_bg:        Vector4;
-    color_input_cursor:    Vector4;
-    color_selection:       Vector4;
-    color_scrollbar_bg:    Vector4;
-    color_scrollbar_grab:  Vector4;
-    color_tooltip_bg:      Vector4;
-    color_tree_line:       Vector4;
+    color_bg:                RGBA_Color;
+    color_bg_hover:          RGBA_Color;
+    color_bg_active:         RGBA_Color;
+    color_border:            RGBA_Color;
+    color_text:              RGBA_Color;
+    color_text_disabled:     RGBA_Color;
+    color_accent:            RGBA_Color;
+    color_accent_hover:      RGBA_Color;
+    color_accent_active:     RGBA_Color;
+    color_slider_track:      RGBA_Color;
+    color_slider_grab:       RGBA_Color;
+    color_window_bg:         RGBA_Color;
+    color_window_title_bg:   RGBA_Color;
+    color_panel_bg:          RGBA_Color;
+    color_separator:         RGBA_Color;
+    color_input_bg:          RGBA_Color;
+    color_input_cursor:      RGBA_Color;
+    color_selection:         RGBA_Color;
+    color_scrollbar_bg:      RGBA_Color;
+    color_scrollbar_grab:    RGBA_Color;
+    color_tooltip_bg:        RGBA_Color;
+    color_tree_line:         RGBA_Color;
 
-    font_size:        float32;
-    font_size_title:  float32;
-    padding:          float32;
-    item_spacing:     float32;
-    border_width:     float32;
-    indent_width:     float32;
-    scrollbar_width:  float32;
+    // Distances and font sizes are in pixels; tooltip_delay is in seconds.
+    font_size_px:            float32;
+    font_size_title_px:      float32;
+    padding_px:              float32;
+    item_spacing_px:         float32;
+    border_width_px:         float32;
+    indent_width_px:         float32;
+    scrollbar_width_px:      float32;
 
-    button_height:    float32;
-    checkbox_size:    float32;
-    slider_height:    float32;
-    input_height:     float32;
-    window_title_height: float32;
-    tree_indent:      float32;
-    tooltip_delay:    float32;
+    button_height_px:        float32;
+    checkbox_size_px:        float32;
+    slider_height_px:        float32;
+    input_height_px:         float32;
+    window_title_height_px:  float32;
+    tree_indent_px:          float32;
+    tooltip_delay:           float32;
 }
 
 ui_default_style :: () -> UI_Style {
@@ -322,20 +324,20 @@ ui_default_style :: () -> UI_Style {
     s.color_tooltip_bg      = .{0.10, 0.10, 0.12, 0.95};
     s.color_tree_line       = .{0.35, 0.35, 0.38, 1.0};
 
-    s.font_size        = 16.0;
-    s.font_size_title  = 18.0;
-    s.padding          = 8.0;
-    s.item_spacing     = 4.0;
-    s.border_width     = 1.0;
-    s.indent_width     = 20.0;
-    s.scrollbar_width  = 12.0;
+    s.font_size_px        = 16.0;
+    s.font_size_title_px  = 18.0;
+    s.padding_px          = 8.0;
+    s.item_spacing_px     = 4.0;
+    s.border_width_px     = 1.0;
+    s.indent_width_px     = 20.0;
+    s.scrollbar_width_px  = 12.0;
 
-    s.button_height       = 30.0;
-    s.checkbox_size       = 18.0;
-    s.slider_height       = 20.0;
-    s.input_height        = 28.0;
-    s.window_title_height = 30.0;
-    s.tree_indent         = 18.0;
+    s.button_height_px       = 30.0;
+    s.checkbox_size_px       = 18.0;
+    s.slider_height_px       = 20.0;
+    s.input_height_px        = 28.0;
+    s.window_title_height_px = 30.0;
+    s.tree_indent_px         = 18.0;
     s.tooltip_delay       = 0.5;
 
     return s;
@@ -350,8 +352,9 @@ UI_Layout_Mode :: enum {
 
 UI_Layout :: struct {
     mode:       UI_Layout_Mode;
-    cursor_x:   float32;
-    cursor_y:   float32;
+    // Next item placement; indent is added to x separately in vertical layouts.
+    next_item_x_px: float32;
+    next_item_y_px: float32;
     origin_x:   float32;
     origin_y:   float32;
     max_w:      float32;
@@ -413,6 +416,9 @@ UI_Context :: struct {
     mouse_prev: UI_Mouse_State;
     keyboard:   UI_Keyboard_State;
 
+    // Each entry holds one nested layout's placement state; allocation uses the top.
+    // ui_begin_row/ui_begin_column push children. Matching end functions pop them
+    // and advance the parent for the child's extent; ui_pop_layout only pops.
     layout_stack: [MAX_LAYOUT_STACK] UI_Layout;
     layout_depth: s32;
 
@@ -558,13 +564,13 @@ ui_begin_frame :: (
 
     ui_push_layout(.{
         mode       = .VERTICAL,
-        cursor_x   = ctx.style.padding,
-        cursor_y   = ctx.style.padding,
-        origin_x   = ctx.style.padding,
-        origin_y   = ctx.style.padding,
-        max_w      = window_w - ctx.style.padding * 2,
-        max_h      = window_h - ctx.style.padding * 2,
-        visible_h  = window_h - ctx.style.padding * 2,
+        next_item_x_px   = ctx.style.padding_px,
+        next_item_y_px   = ctx.style.padding_px,
+        origin_x   = ctx.style.padding_px,
+        origin_y   = ctx.style.padding_px,
+        max_w      = window_w - ctx.style.padding_px * 2,
+        max_h      = window_h - ctx.style.padding_px * 2,
+        visible_h  = window_h - ctx.style.padding_px * 2,
         row_height = 0,
         indent     = 0,
         content_max_y = 0,
@@ -704,37 +710,35 @@ ui_pop_layout :: () {
     ctx.layout_depth -= 1;
 }
 
-ui_allocate_rect :: (desired_w: float32, desired_h: float32) -> UI_Rect {
+// Exact dimensions in either layout mode: zero is zero, with no fill sentinel.
+ui_allocate_rect :: (width_px: float32, height_px: float32) -> UI_Rect {
     layout := ui_current_layout();
     style := *ui_ctx.style;
 
     result: UI_Rect;
 
     if layout.mode == .VERTICAL {
-        w := desired_w;
-        if w <= 0  w = layout.max_w - layout.indent;
-
         result = .{
-            layout.cursor_x + layout.indent,
-            layout.cursor_y,
-            w,
-            desired_h
+            layout.next_item_x_px + layout.indent,
+            layout.next_item_y_px,
+            width_px,
+            height_px
         };
 
-        layout.cursor_y += desired_h + style.item_spacing;
+        layout.next_item_y_px += height_px + style.item_spacing_px;
 
     } else {
         result = .{
-            layout.cursor_x,
-            layout.cursor_y,
-            desired_w,
-            desired_h
+            layout.next_item_x_px,
+            layout.next_item_y_px,
+            width_px,
+            height_px
         };
 
-        layout.cursor_x += desired_w + style.item_spacing;
+        layout.next_item_x_px += width_px + style.item_spacing_px;
 
-        if desired_h > layout.row_height {
-            layout.row_height = desired_h;
+        if height_px > layout.row_height {
+            layout.row_height = height_px;
         }
     }
 
@@ -746,6 +750,20 @@ ui_allocate_rect :: (desired_w: float32, desired_h: float32) -> UI_Rect {
     return result;
 }
 
+// Fill the space available now; these calls do not reserve space for later widgets.
+ui_allocate_rect_full_width :: (height_px: float32) -> UI_Rect {
+    return ui_allocate_rect(ui_available_width(), height_px);
+}
+
+// Remaining visible height below the current cursor, as reported by ui_available_height.
+ui_allocate_rect_full_height :: (width_px: float32) -> UI_Rect {
+    return ui_allocate_rect(width_px, ui_available_height());
+}
+
+ui_allocate_rect_full :: () -> UI_Rect {
+    return ui_allocate_rect(ui_available_width(), ui_available_height());
+}
+
 ui_available_width :: () -> float32 {
     layout := ui_current_layout();
     return layout.max_w - layout.indent;
@@ -754,7 +772,7 @@ ui_available_width :: () -> float32 {
 ui_available_height :: () -> float32 {
     layout := ui_current_layout();
     bottom := layout.origin_y + ifx layout.visible_h > 0 then layout.visible_h else layout.max_h;
-    result := bottom - layout.cursor_y;
+    result := bottom - layout.next_item_y_px;
     if result < 0 return 0;
     return result;
 }
@@ -1034,7 +1052,7 @@ ui_cmd_rect :: (rect: UI_Rect, color: Vector4) {
 }
 
 ui_cmd_rect_outline :: (rect: UI_Rect, color: Vector4) {
-    t := ui_ctx.style.border_width;
+    t := ui_ctx.style.border_width_px;
     ui_cmd_rect(.{rect.x,              rect.y,              rect.w, t},              color);
     ui_cmd_rect(.{rect.x,              rect.y + rect.h - t, rect.w, t},              color);
     ui_cmd_rect(.{rect.x,              rect.y + t,          t,      rect.h - t * 2}, color);
