@@ -1372,3 +1372,5 @@ ui_text_centered_x :: (rect: UI_Rect, text: string, font_size: float32) -> float
 
 
 #load "widgets.jai";
+
+#load "window_controls.jai";
