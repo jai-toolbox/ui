@@ -8,6 +8,7 @@
     #import "File";
     #import "File_Utilities";
     #import "System";
+    #import "tbx/assets";
 }
 
 // Renderer backends interpret this value. OpenGL stores a texture object name;
@@ -15,7 +16,6 @@
 UI_Texture_Handle :: u64;
 UI_TEXTURE_HANDLE_NONE : UI_Texture_Handle : 0;
 
-#load "msdf.jai";
 #load "panes.jai";
 
 // identity
@@ -134,13 +134,8 @@ UI_Draw_Cmd :: struct {
     rgba_colors: [] Vector4;
 
     // TEXT
-    text:      string;
-    text_x:    float32;
-    text_y:    float32;
-    font:      *MSDF_Font;
+    text_font: *void; // Interpreted by the text backend that queued the command.
     font_size: float32;
-    color:     Vector4;
-    font_override: *MSDF_Font;
 
     // IMAGE
     texture_handle: UI_Texture_Handle;
@@ -439,7 +434,12 @@ UI_Context :: struct {
     window_h: float32;
     work_area: UI_Rect;
 
-    font: *MSDF_Font;
+    font_metrics: UI_Font_Metrics;
+
+    text_backend_user_data: *void;
+    text_measure_proc: (user_data: *void, text: string, size: float32) -> float32;
+    text_draw_proc: (user_data: *void, text: string, x: float32, baseline: float32,
+                     size: float32, color: Vector4);
 
     render_target_backend_user_data: *void;
     render_target_deinit_proc:      UI_Render_Target_Deinit_Proc;
@@ -474,14 +474,15 @@ UI_Context :: struct {
 
 // global context
 
+UI_Font_Metrics :: struct {
+    ascender_em, descender_em, line_height_em: float32;
+}
+
 ui_ctx: *UI_Context;
 
-ui_init :: (
-    ctx: *UI_Context,
-    font: *MSDF_Font
-) {
+ui_init :: (ctx: *UI_Context) {
     ctx.style = ui_default_style();
-    ctx.font = font;
+    ctx.font_metrics = .{};
     ctx.layout_depth = 0;
     ctx.id_stack_depth = 0;
     ctx.scissor_stack_depth = 0;
@@ -962,7 +963,10 @@ ui_draw_cmd_can_merge :: (a: UI_Draw_Cmd, b: UI_Draw_Cmd) -> bool {
             return true;
 
         case .TEXT;
-            return a.font == b.font && a.font_size == b.font_size;
+            return a.text_font == b.text_font && a.font_size == b.font_size;
+
+        case .IMAGE;
+            return a.texture_handle == b.texture_handle;
 
         case;
             return false;
@@ -1060,6 +1064,11 @@ ui_cmd_rect_outline :: (rect: UI_Rect, color: Vector4) {
 }
 
 ui_cmd_image :: (texture_handle: UI_Texture_Handle, rect: UI_Rect, tint: Vector4 = .{1, 1, 1, 1}) {
+    ui_cmd_image_region(texture_handle, rect, tint, .{0, 1}, .{1, 0});
+}
+
+ui_cmd_image_region :: (texture_handle: UI_Texture_Handle, rect: UI_Rect, tint: Vector4,
+                        uv_top_left: Vector2, uv_bottom_right: Vector2) {
     if texture_handle == UI_TEXTURE_HANDLE_NONE || rect.w <= 0 || rect.h <= 0 return;
 
     ctx := ui_ctx;
@@ -1091,10 +1100,10 @@ ui_cmd_image :: (texture_handle: UI_Texture_Handle, rect: UI_Rect, tint: Vector4
     array_add(*buffers.image_positions, .{ndc_x1, ndc_y1, 0});
     array_add(*buffers.image_positions, .{ndc_x0, ndc_y1, 0});
 
-    array_add(*buffers.image_texture_coordinates, .{0, 1});
-    array_add(*buffers.image_texture_coordinates, .{1, 1});
-    array_add(*buffers.image_texture_coordinates, .{1, 0});
-    array_add(*buffers.image_texture_coordinates, .{0, 0});
+    array_add(*buffers.image_texture_coordinates, uv_top_left);
+    array_add(*buffers.image_texture_coordinates, .{uv_bottom_right.x, uv_top_left.y});
+    array_add(*buffers.image_texture_coordinates, uv_bottom_right);
+    array_add(*buffers.image_texture_coordinates, .{uv_top_left.x, uv_bottom_right.y});
 
     array_add(*buffers.image_rgba_colors, tint);
     array_add(*buffers.image_rgba_colors, tint);
@@ -1114,46 +1123,8 @@ ui_cmd_image :: (texture_handle: UI_Texture_Handle, rect: UI_Rect, tint: Vector4
 // we should rename this to queue draw command or something like that.
 // x and y are the 
 ui_cmd_text :: (text: string, left_edge_x: float32, baseline_y: float32, font_size: float32, color: Vector4) {
-    ui_cmd_text_font(ui_ctx.font, text, left_edge_x, baseline_y, font_size, color);
-}
-
-ui_cmd_text_font :: (font: *MSDF_Font, text: string, left_edge_x: float32, baseline_y: float32, font_size: float32, color: Vector4) {
-    if text.count == 0 return;
-    if font == null return;
-
-    buffers := ui_current_draw_buffers();
-    vertex_offset := buffers.text_positions.count;
-    index_offset := buffers.text_indices.count;
-
-    msdf_append_text_geometry(
-        font,
-        text,
-        left_edge_x,
-        baseline_y,
-        font_size,
-        ui_ctx.window_w,
-        ui_ctx.window_h,
-        color,
-        *buffers.text_positions,
-        *buffers.text_texture_coordinates,
-        *buffers.text_rgba_colors,
-        *buffers.text_indices
-    );
-
-    index_count := buffers.text_indices.count - index_offset;
-    if index_count == 0 return;
-
-    cmd: UI_Draw_Cmd;
-    cmd.type = .TEXT;
-    cmd.vertex_offset = vertex_offset;
-    cmd.vertex_count = buffers.text_positions.count - vertex_offset;
-    cmd.index_offset = index_offset;
-    cmd.index_count = index_count;
-    cmd.font = font;
-    cmd.font_size = font_size;
-    cmd.color = color;
-    cmd.font_override = font;
-    ui_add_draw_cmd(cmd);
+    if !text.count || !ui_ctx.text_draw_proc return;
+    ui_ctx.text_draw_proc(ui_ctx.text_backend_user_data, text, left_edge_x, baseline_y, font_size, color);
 }
 
 ui_cmd_texture :: (texture_handle: UI_Texture_Handle, rect: UI_Rect, tint: Vector4 = .{1, 1, 1, 1}) {
@@ -1359,15 +1330,20 @@ ui_draw_triangle_right :: (cx: float32, cy: float32, size: float32, color: Vecto
 
 ui_text_baseline_y :: (rect: UI_Rect, font_size: float32) -> float32 {
     ctx := ui_ctx;
-    ascender := ctx.font.ascender_em;
-    descender := ctx.font.descender_em;  // typically negative, e.g. -0.2
+    ascender := ctx.font_metrics.ascender_em;
+    descender := ctx.font_metrics.descender_em;
     text_height := (ascender - descender) * font_size;
     return rect.y + (rect.h - text_height) * 0.5 + ascender * font_size;
 }
 
 ui_text_centered_x :: (rect: UI_Rect, text: string, font_size: float32) -> float32 {
-    text_w := msdf_measure_text_pixels(ui_ctx.font, text, font_size);
+    text_w := ui_measure_text_pixels(text, font_size);
     return rect.x + (rect.w - text_w) * 0.5;
+}
+
+ui_measure_text_pixels :: (text: string, size: float32) -> float32 {
+    if ui_ctx.text_measure_proc return ui_ctx.text_measure_proc(ui_ctx.text_backend_user_data, text, size);
+    return 0;
 }
 
 

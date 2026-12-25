@@ -1,12 +1,11 @@
 An immediate-mode UI system where widgets are declared via function calls every frame rather than stored as persistent objects.
 
-Renders using two OpenGL backends: one for colored rectangles (Absolute_Position_Color_Alpha_Renderer) and one for text (MSDF text renderer).
-If there is a request, then it can be renderer agnostic, it already has most of the infra for that.
+Applications install a text backend to supply font metrics, measure text, and queue text draws. A graphics backend submits the resulting draw commands.
 
 usage:
   1. ui_begin_frame()   feed in mouse/keyboard/timing, reset per-frame state
   2. call widgets       ui_button(), ui_slider(), etc. each allocate layout space, hit-test the mouse, and emit draw commands
-  3. ui_end_frame()     resolve interactions, draw tooltips, flush all accumulated draw commands to OpenGL
+  3. ui_end_frame()     resolve interactions and queue tooltips before the graphics backend submits the draw list
 
 a ui element can be one of: 
     hot (hovered), 
@@ -41,11 +40,9 @@ layout:
   automatic width, resolving it through the full-width helper.
 
 draw commands:
-  Widgets don't render directly instead they push commands (geometry, text,
-  scissor push/pop) into a buffer. At frame end, the buffer is walked
-  in order: geometry is sent through the rect renderer as arbitrary
-  indexed triangles, text goes through the MSDF renderer, and scissor
-  commands map to glScissor calls.
+  Widgets queue geometry, images, and clipping commands. When a widget
+  requests text, the installed text backend adds the corresponding draw
+  commands. The graphics backend processes these commands in order.
 
 persisted state:
   Window positions/scroll/collapse and text-input buffers/cursors survive

@@ -48,12 +48,12 @@ ui_label_colored_wrapped :: (text: string, color: Vector4, wrap_width: float32 =
     if width <= 0 width = ui_available_width();
     if width < 1 width = 1;
 
-    line_height := msdf_line_height(ctx.font, style.font_size_px);
+    line_height := ctx.font_metrics.line_height_em * style.font_size_px;
     line_count := ui_wrapped_text_line_count(text, width, style.font_size_px);
     height := cast(float32) line_count * line_height + style.padding_px;
     rect := ui_allocate_rect(width, height);
 
-    baseline_y := rect.y + style.padding_px * 0.5 + ctx.font.ascender_em * style.font_size_px;
+    baseline_y := rect.y + style.padding_px * 0.5 + ctx.font_metrics.ascender_em * style.font_size_px;
     cursor: s64 = 0;
     for 0..line_count-1 {
         line, next_cursor := ui_next_wrapped_text_line(text, cursor, width, style.font_size_px);
@@ -73,7 +73,7 @@ ui_wrapped_text_height :: (text: string, wrap_width: float32 = 0, font_size: flo
     if size <= 0 size = style.font_size_px;
 
     line_count := ui_wrapped_text_line_count(text, width, size);
-    return cast(float32) line_count * msdf_line_height(ui_ctx.font, size) + style.padding_px;
+    return cast(float32) line_count * ui_ctx.font_metrics.line_height_em * size + style.padding_px;
 }
 
 #scope_file
@@ -115,7 +115,7 @@ ui_next_wrapped_text_line :: (
         }
 
         character_text := string.{1, text.data + cursor};
-        advance := msdf_measure_text_pixels(ui_ctx.font, character_text, font_size);
+        advance := ui_measure_text_pixels(character_text, font_size);
         if width + advance > wrap_width {
             if cursor == start {
                 return character_text, cursor + 1;
@@ -162,7 +162,7 @@ ui_separator_text :: (text: string) {
     h := style.font_size_px + style.padding_px;
     rect := ui_allocate_rect_full_width(h);
 
-    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size_px);
+    text_w := ui_measure_text_pixels(text, style.font_size_px);
     text_x := rect.x + style.padding_px;
     text_y := ui_text_baseline_y(rect, style.font_size_px);
 
@@ -208,7 +208,7 @@ ui_button :: (label: string) -> bool {
     style := *ctx.style;
     id := ui_get_id(label);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     w := text_w + style.padding_px * 2;
     h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
@@ -243,7 +243,7 @@ ui_button_colored :: (label: string, normal: Vector4, hover: Vector4, active: Ve
     style := *ctx.style;
     id := ui_get_id(label);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     w := text_w + style.padding_px * 2;
     h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
@@ -275,7 +275,7 @@ ui_checkbox :: (label: string, value: *bool) -> bool {
     id := ui_get_id(label);
 
     box_size := style.checkbox_size_px;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     total_w := box_size + style.padding_px + text_w;
     h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
@@ -318,7 +318,7 @@ ui_checkbox_mixed :: (label: string, value: *bool, mixed: bool) -> bool {
     id := ui_get_id(label);
 
     box_size := style.checkbox_size_px;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     total_w := box_size + style.padding_px + text_w;
     h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
@@ -371,7 +371,7 @@ ui_radio :: (label: string, value: *s32, option: s32) -> bool {
     id := ui_get_id(label);
 
     box_size := style.checkbox_size_px;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     total_w := box_size + style.padding_px + text_w;
     h := max(box_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
@@ -417,7 +417,7 @@ ui_slider_float :: (label: string, value: *float32, min_val: float32, max_val: f
     rect := ui_allocate_rect_full_width(h);
 
     value_text := tprint("% : %", label, value.*);
-    text_y := rect.y + style.font_size_px * ctx.font.ascender_em;
+    text_y := rect.y + style.font_size_px * ctx.font_metrics.ascender_em;
     ui_cmd_text(value_text, rect.x, text_y, style.font_size_px, style.color_text.vector);
 
     track_y := rect.y + style.font_size_px + style.padding_px * 0.5;
@@ -475,7 +475,7 @@ ui_slider_int :: (label: string, value: *s32, min_val: s32, max_val: s32) -> boo
     rect := ui_allocate_rect_full_width(h);
 
     value_text := tprint("% : %", label, value.*);
-    text_y := rect.y + style.font_size_px * ctx.font.ascender_em;
+    text_y := rect.y + style.font_size_px * ctx.font_metrics.ascender_em;
     ui_cmd_text(value_text, rect.x, text_y, style.font_size_px, style.color_text.vector);
 
     track_y := rect.y + style.font_size_px + style.padding_px * 0.5;
@@ -569,7 +569,7 @@ ui_text_input :: (label: string, buffer: *[256] u8, length: *s32, width: float32
     style := *ctx.style;
     id := ui_get_id(label);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_w := ui_measure_text_pixels(label, style.font_size_px);
     h := style.input_height_px;
     // Preserve the widget's optional automatic-width argument at this boundary.
     rect := ifx width <= 0 then ui_allocate_rect_full_width(h) else ui_allocate_rect(width, h);
@@ -605,7 +605,7 @@ ui_text_input :: (label: string, buffer: *[256] u8, length: *s32, width: float32
     ui_cmd_text(current_text, text_x, text_y, style.font_size_px, style.color_text.vector);
 
     if focused {
-        cursor_x := text_x + msdf_measure_text_pixels(ctx.font, current_text, style.font_size_px);
+        cursor_x := text_x + ui_measure_text_pixels(current_text, style.font_size_px);
         blink := cast(s32)(ctx.time_elapsed * 2.0) % 2 == 0;
         if blink {
             cursor_rect: UI_Rect = .{cursor_x, input_rect.y + 3, 1.5, input_rect.h - 6};
@@ -661,7 +661,7 @@ ui_begin_combo :: (label: string, preview_value: string, max_visible_items: s32 
     popup_is_open := ctx.open_popup_id == id;
 
     // label
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_w := ui_measure_text_pixels(label, style.font_size_px);
     if label.count > 0 {
         label_x := rect.x;
         label_y := ui_text_baseline_y(rect, style.font_size_px);
@@ -1004,7 +1004,7 @@ ui_draw_tooltip_internal :: () {
     text := ctx.tooltip.text;
     if text.count == 0 return;
 
-    text_w := msdf_measure_text_pixels(ctx.font, text, style.font_size_px);
+    text_w := ui_measure_text_pixels(text, style.font_size_px);
     pad := style.padding_px;
     w := text_w + pad * 2;
     h := style.font_size_px + pad * 2;
@@ -1029,7 +1029,7 @@ ui_color_display :: (label: string, color: Vector4) {
     style := *ctx.style;
 
     swatch_size := style.checkbox_size_px;
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     total_w := swatch_size + style.padding_px + text_w;
     h := max(swatch_size, style.font_size_px) + style.padding_px;
     rect := ui_allocate_rect(total_w, h);
@@ -1673,7 +1673,7 @@ ui_begin_tab_bar :: (label: string, selected: *s32, tab_names: [] string) -> s32
 
     for i : 0..tab_names.count-1 {
         tab_id := ui_get_id(tab_names[i]);
-        text_w := msdf_measure_text_pixels(ctx.font, tab_names[i], style.font_size_px);
+        text_w := ui_measure_text_pixels(tab_names[i], style.font_size_px);
         w := text_w + style.padding_px * 2;
         h := style.button_height_px;
 
@@ -2018,7 +2018,7 @@ ui_drag_float :: (label: string, value: *float32, speed: float32 = 0.1, min_val:
     h := style.input_height_px;
     rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_w := ui_measure_text_pixels(label, style.font_size_px);
     label_y := ui_text_baseline_y(rect, style.font_size_px);
     ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
@@ -2076,7 +2076,7 @@ ui_drag_float_mixed :: (
     h := style.input_height_px;
     rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_w := ui_measure_text_pixels(label, style.font_size_px);
     label_y := ui_text_baseline_y(rect, style.font_size_px);
     ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
@@ -2125,7 +2125,7 @@ ui_drag_int :: (label: string, value: *s32, speed: float32 = 0.5, min_val: s32 =
     h := style.input_height_px;
     rect := ui_allocate_rect_full_width(h);
 
-    label_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    label_w := ui_measure_text_pixels(label, style.font_size_px);
     label_y := ui_text_baseline_y(rect, style.font_size_px);
     ui_cmd_text(label, rect.x, label_y, style.font_size_px, style.color_text.vector);
 
@@ -2173,7 +2173,7 @@ ui_toggle :: (label_on: string, label_off: string, value: *bool) -> bool {
     style := *ctx.style;
     id := ui_get_id(label_on);
 
-    text_w := msdf_measure_text_pixels(ctx.font, label, style.font_size_px);
+    text_w := ui_measure_text_pixels(label, style.font_size_px);
     w := text_w + style.padding_px * 2;
     h := style.button_height_px;
     rect := ui_allocate_rect(w, h);
@@ -3012,7 +3012,7 @@ ui_file_select_render_header_cell :: (state: *UI_File_Select_State, label: strin
     indicator := ui_file_select_sort_indicator(state, column);
     indicator_reserved: float32 = 0;
     if indicator.count > 0 {
-        indicator_reserved = msdf_measure_text_pixels(ctx.font, indicator, style.font_size_px) + style.padding_px * 2;
+        indicator_reserved = ui_measure_text_pixels(indicator, style.font_size_px) + style.padding_px * 2;
     }
 
     label_rect := rect;
@@ -3021,7 +3021,7 @@ ui_file_select_render_header_cell :: (state: *UI_File_Select_State, label: strin
 
     if indicator.count > 0 {
         text_y := ui_text_baseline_y(rect, style.font_size_px);
-        indicator_w := msdf_measure_text_pixels(ctx.font, indicator, style.font_size_px);
+        indicator_w := ui_measure_text_pixels(indicator, style.font_size_px);
         indicator_rect: UI_Rect = .{rect.x + rect.w - indicator_reserved, rect.y, indicator_reserved, rect.h};
         ui_cmd_scissor_push(indicator_rect);
         ui_cmd_text(indicator, rect.x + rect.w - indicator_w - style.padding_px, text_y, style.font_size_px, style.color_text.vector);
@@ -3352,7 +3352,7 @@ ui_file_select :: (label: string, state: *UI_File_Select_State, start_directory:
     style := *ctx.style;
     row_h := style.font_size_px + style.padding_px;
     action_label := ifx state.mode == .DIRECTORY then "Select Directory" else "Open";
-    action_w := max(72.0, msdf_measure_text_pixels(ctx.font, action_label, style.font_size_px) + style.padding_px * 2);
+    action_w := max(72.0, ui_measure_text_pixels(action_label, style.font_size_px) + style.padding_px * 2);
     toolbar_h := max(style.button_height_px, style.input_height_px);
     bounds := ui_allocate_rect_full();
     geometry := ui_file_select_compute_layout(state.places_split, bounds, toolbar_h, style.button_height_px, style.item_spacing_px, action_w);
