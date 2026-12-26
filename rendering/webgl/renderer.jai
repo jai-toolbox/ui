@@ -1,6 +1,6 @@
 #scope_module
 
-GL :: #import "tbx/web/WebGL_GL";
+GL :: #import "tbx/web/webgl_gl";
 using GL;
 
 
