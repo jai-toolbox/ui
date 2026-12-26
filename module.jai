@@ -115,7 +115,6 @@ UI_Keyboard_State :: struct {
 
 UI_Draw_Cmd_Type :: enum {
     GEOMETRY;
-    TEXT;
     IMAGE;
     SCISSOR_PUSH;
     SCISSOR_POP;
@@ -132,10 +131,6 @@ UI_Draw_Cmd :: struct {
     indices:     [] u32;
     positions:   [] Vector3;
     rgba_colors: [] Vector4;
-
-    // TEXT
-    text_font: *void; // Interpreted by the text backend that queued the command.
-    font_size: float32;
 
     // IMAGE
     texture_handle: UI_Texture_Handle;
@@ -154,11 +149,6 @@ UI_Frame_Draw_Buffers :: struct {
     geometry_indices: [..] u32;
     geometry_positions: [..] Vector3;
     geometry_rgba_colors: [..] Vector4;
-
-    text_indices: [..] u32;
-    text_positions: [..] Vector3;
-    text_texture_coordinates: [..] Vector2;
-    text_rgba_colors: [..] Vector4;
 
     image_indices: [..] u32;
     image_positions: [..] Vector3;
@@ -962,9 +952,6 @@ ui_draw_cmd_can_merge :: (a: UI_Draw_Cmd, b: UI_Draw_Cmd) -> bool {
         case .GEOMETRY;
             return true;
 
-        case .TEXT;
-            return a.text_font == b.text_font && a.font_size == b.font_size;
-
         case .IMAGE;
             return a.texture_handle == b.texture_handle;
 
@@ -1180,10 +1167,6 @@ ui_frame_draw_buffers_reset :: (buffers: *UI_Frame_Draw_Buffers) {
     array_reset_keeping_memory(*buffers.geometry_indices);
     array_reset_keeping_memory(*buffers.geometry_positions);
     array_reset_keeping_memory(*buffers.geometry_rgba_colors);
-    array_reset_keeping_memory(*buffers.text_indices);
-    array_reset_keeping_memory(*buffers.text_positions);
-    array_reset_keeping_memory(*buffers.text_texture_coordinates);
-    array_reset_keeping_memory(*buffers.text_rgba_colors);
     array_reset_keeping_memory(*buffers.image_indices);
     array_reset_keeping_memory(*buffers.image_positions);
     array_reset_keeping_memory(*buffers.image_texture_coordinates);
@@ -1195,10 +1178,6 @@ ui_frame_draw_buffers_deinit :: (buffers: *UI_Frame_Draw_Buffers) {
     array_free(buffers.geometry_indices);
     array_free(buffers.geometry_positions);
     array_free(buffers.geometry_rgba_colors);
-    array_free(buffers.text_indices);
-    array_free(buffers.text_positions);
-    array_free(buffers.text_texture_coordinates);
-    array_free(buffers.text_rgba_colors);
     array_free(buffers.image_indices);
     array_free(buffers.image_positions);
     array_free(buffers.image_texture_coordinates);
